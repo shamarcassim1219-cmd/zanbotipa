@@ -1,0 +1,79 @@
+name: Build Zanebot for iPhone
+
+# Every push to main makes Zanebot.ipa and puts it under Releases. The .ipa is NOT signed: the tool that installs it
+# (Sideloadly, AltStore, or your own Apple developer account) signs it.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
+        with:
+          channel: stable
+          cache: true
+
+      # The repo keeps only our own files: flutter create makes the Xcode project, setup.py puts our parts in.
+      - name: Make the iPhone project
+        run: |
+          set -o pipefail
+          flutter create --org com.shamar --project-name videosaver --platforms ios . 2>&1 | tee build.log
+          rm -rf test
+          python3 iphone/setup.py 2>&1 | tee -a build.log
+
+      - name: Version label
+        id: ver
+        run: |
+          V=$(grep '^version:' pubspec.yaml | sed 's/version: *//; s/+.*//')
+          echo "v=$V" >> "$GITHUB_OUTPUT"
+          sed -i '' "s/static const appVersion = '.*';/static const appVersion = '$V';/" lib/core/config.dart
+
+      - run: set -o pipefail; flutter pub get 2>&1 | tee -a build.log
+
+      - name: Look for mistakes in the code
+        run: |
+          set -o pipefail
+          flutter analyze --no-fatal-infos --no-fatal-warnings 2>&1 | tee -a build.log
+
+      - name: Build
+        run: |
+          set -o pipefail
+          flutter build ios --release --no-codesign --obfuscate --split-debug-info=build/symbols --build-number=${{ github.run_number }} 2>&1 | tee -a build.log
+
+      - name: Make the .ipa
+        run: |
+          set -euo pipefail
+          mkdir -p out/Payload
+          cp -R build/ios/iphoneos/Runner.app out/Payload/
+          cd out && zip -qry "Zanebot-${{ steps.ver.outputs.v }}-${{ github.run_number }}.ipa" Payload && rm -rf Payload && ls -la
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: zanebot-ipa
+          path: out/*.ipa
+
+      - name: Publish
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
+        with:
+          tag_name: ios-v${{ steps.ver.outputs.v }}-${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          name: Zanebot for iPhone ${{ steps.ver.outputs.v }} (${{ github.run_number }})
+          files: out/*.ipa
+
+      # What went wrong can be read on the branch "build-log" (nothing secret is in it)
+      - name: Keep the log of a failed build
+        if: failure()
+        run: |
+          mkdir -p /tmp/log && tail -c 400000 build.log > /tmp/log/build.log
+          cd /tmp/log && git init -q -b build-log && git add build.log
+          git -c user.name=build -c user.email=build@users.noreply.github.com commit -qm "build ${{ github.run_number }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" build-log
