@@ -48,6 +48,12 @@ jobs:
           channel: stable
           cache: true
 
+      # the video player plugin needs a newer Xcode than the one that is switched on by default
+      - name: Use the newest Xcode
+        run: |
+          X=$(ls -d /Applications/Xcode_*.app | grep -viE 'beta|_rc|release_candidate' | sort -V | tail -1)
+          sudo xcode-select -s "$X/Contents/Developer" && xcodebuild -version
+
       # The repo keeps only our own files: flutter create makes the Xcode project, setup.py puts our parts in.
       - name: Make the iPhone project
         run: |
