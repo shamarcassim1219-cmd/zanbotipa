@@ -11,8 +11,34 @@ permissions:
   contents: write
 
 jobs:
+  # finds mistakes in the Dart code in a few minutes, without waiting for a Mac
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
+        with:
+          channel: stable
+          cache: true
+      - run: |
+          set -o pipefail
+          flutter pub get 2>&1 | tee build.log
+          flutter analyze --no-fatal-infos --no-fatal-warnings 2>&1 | tee -a build.log
+      - name: Keep the log of a failed check
+        if: failure()
+        run: |
+          mkdir -p /tmp/log && tail -c 400000 build.log > /tmp/log/build.log
+          cd /tmp/log && git init -q -b build-log-check && git add build.log
+          git -c user.name=build -c user.email=build@users.noreply.github.com commit -qm "check ${{ github.run_number }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" build-log-check
+
+  # GitHub is sometimes short of one kind of Mac, so both kinds are asked. They make the same .ipa.
   build:
-    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        mac: [macos-latest, macos-15-intel]
+    runs-on: ${{ matrix.mac }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -39,11 +65,6 @@ jobs:
 
       - run: set -o pipefail; flutter pub get 2>&1 | tee -a build.log
 
-      - name: Look for mistakes in the code
-        run: |
-          set -o pipefail
-          flutter analyze --no-fatal-infos --no-fatal-warnings 2>&1 | tee -a build.log
-
       - name: Build
         run: |
           set -o pipefail
@@ -58,7 +79,7 @@ jobs:
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: zanebot-ipa
+          name: zanebot-ipa-${{ matrix.mac }}
           path: out/*.ipa
 
       - name: Publish
@@ -69,11 +90,11 @@ jobs:
           name: Zanebot for iPhone ${{ steps.ver.outputs.v }} (${{ github.run_number }})
           files: out/*.ipa
 
-      # What went wrong can be read on the branch "build-log" (nothing secret is in it)
+      # What went wrong can be read on the branches "build-log-..." (nothing secret is in it)
       - name: Keep the log of a failed build
         if: failure()
         run: |
           mkdir -p /tmp/log && tail -c 400000 build.log > /tmp/log/build.log
-          cd /tmp/log && git init -q -b build-log && git add build.log
+          cd /tmp/log && git init -q -b build-log-${{ matrix.mac }} && git add build.log
           git -c user.name=build -c user.email=build@users.noreply.github.com commit -qm "build ${{ github.run_number }}"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" build-log
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" build-log-${{ matrix.mac }}
