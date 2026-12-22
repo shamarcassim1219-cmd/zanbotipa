@@ -21,6 +21,12 @@ s, n = re.subn(
     s, count=1, flags=re.M)
 if n != 1:
     raise SystemExit("AppDelegate.swift has changed: no GeneratedPluginRegistrant line found\n" + s)
+# the background task must be known to iOS before the app has finished starting
+s, n = re.subn(
+    r"^([ \t]*)(return super\.application\(\s*application,\s*didFinishLaunchingWithOptions:)",
+    lambda m: f"{m[1]}ZaneNotices.start()\n{m[1]}{m[2]}", s, count=1, flags=re.M)
+if n != 1:
+    raise SystemExit("AppDelegate.swift has changed: no didFinishLaunching line found\n" + s)
 imports = re.findall(r"^import \w+$", ours, re.M)
 body = re.sub(r"^import \w+\n", "", ours, flags=re.M)
 have = set(re.findall(r"^import \w+$", s, re.M))
@@ -40,7 +46,9 @@ p.update({
     "UIFileSharingEnabled": True,
     "LSSupportsOpeningDocumentsInPlace": True,
     "ITSAppUsesNonExemptEncryption": False,
-    "LSApplicationQueriesSchemes": ["https", "whatsapp", "tg", "tel"],
+    "LSApplicationQueriesSchemes": ["https", "whatsapp", "tg", "tel", "altstore", "sidestore"],
+    "UIBackgroundModes": ["fetch"],
+    "BGTaskSchedulerPermittedIdentifiers": ["online.zanebot.notices"],
     "UISupportedInterfaceOrientations": ["UIInterfaceOrientationPortrait", "UIInterfaceOrientationLandscapeLeft", "UIInterfaceOrientationLandscapeRight"],
 })
 f.write_bytes(plistlib.dumps(p))

@@ -1,6 +1,7 @@
 import AVFoundation
 import AVKit
 import AuthenticationServices
+import BackgroundTasks
 import CryptoKit
 import Flutter
 import Network
@@ -122,7 +123,11 @@ final class ZaneNative: NSObject, FlutterPlugin {
     switch call.method {
     case "versionCode": result(Self.build())
     case "cacheDir": result(FileManager.default.temporaryDirectory.path)
-    case "pendingRoute", "pendingShare": result(nil)
+    case "pendingRoute":
+      // the main page is open: from now on this phone may show notices
+      ZaneNotices.shared.ready()
+      result(ZaneNotices.shared.takeRoute())
+    case "pendingShare": result(nil)
     default: result(FlutterMethodNotImplemented)
     }
   }
@@ -158,7 +163,7 @@ final class ZaneNative: NSObject, FlutterPlugin {
       result(notices)
     case "notifSet":
       UserDefaults.standard.set(args["on"] as? Bool ?? true, forKey: "zane.notices")
-      if notices { askNotices {} }
+      if notices { ZaneNotices.shared.ready() }
       result(true)
     case "dlProgress", "dlCancel":
       result(true)
@@ -237,23 +242,11 @@ final class ZaneNative: NSObject, FlutterPlugin {
     host.present(page, animated: true) { result(true) }
   }
 
-  // MARK: - notices of this phone (Apple allows push from a server only for apps with a paid developer account)
-
-  private var notices: Bool { UserDefaults.standard.object(forKey: "zane.notices") as? Bool ?? true }
-
-  private func askNotices(_ then: @escaping () -> Void) {
-    UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { ok, _ in if ok { then() } }
-  }
+  private var notices: Bool { ZaneNotices.on }
 
   private func notice(_ title: String, _ text: String) {
     guard notices, UIApplication.shared.applicationState != .active else { return }
-    askNotices {
-      let content = UNMutableNotificationContent()
-      content.title = title
-      content.body = text
-      content.sound = .default
-      UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil), withCompletionHandler: nil)
-    }
+    ZaneNotices.show(id: UUID().uuidString, title: title, text: text, open: "downloads")
   }
 }
 
@@ -326,5 +319,175 @@ enum DeviceKey {
     ]
     if enclave { attributes[kSecAttrTokenID as String] = kSecAttrTokenIDSecureEnclave }
     return SecKeyCreateRandomKey(attributes as CFDictionary, nil)
+  }
+}
+
+/// Notices from the bot server (replies, payments, the end of a plan). Apple allows a push from a server only for apps with
+/// a paid developer account, so this phone asks for them itself: every 20 seconds while the app is open, for a short time
+/// after it is closed, and after that whenever iOS wakes the app in the background (iOS alone decides how often).
+final class ZaneNotices: NSObject, UNUserNotificationCenterDelegate {
+  static let shared = ZaneNotices()
+  private static let task = "online.zanebot.notices"
+  private static let server = "https://bot.zanebot.online"
+  private static let lastKey = "zane.notices.last"
+  static var on: Bool { UserDefaults.standard.object(forKey: "zane.notices") as? Bool ?? true }
+
+  private var timer: Timer?
+  private var ticket = ""
+  private var ticketUntil = Date.distantPast
+  private var busy = false
+  private var route: String?
+  private var extra: UIBackgroundTaskIdentifier = .invalid
+
+  /// From AppDelegate, before the app has finished starting: iOS accepts the background task only then.
+  static func start() {
+    _ = BGTaskScheduler.shared.register(forTaskWithIdentifier: task, using: .main) { shared.run($0) }
+    UNUserNotificationCenter.current().delegate = shared
+    let center = NotificationCenter.default
+    center.addObserver(shared, selector: #selector(opened), name: UIApplication.didBecomeActiveNotification, object: nil)
+    center.addObserver(shared, selector: #selector(closed), name: UIApplication.didEnterBackgroundNotification, object: nil)
+  }
+
+  func ready() {
+    guard Self.on else { return }
+    UserDefaults.standard.set(true, forKey: "zane.notices.ready")
+    UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { _, _ in }
+    if UIApplication.shared.applicationState == .active { opened() }
+  }
+
+  func takeRoute() -> String? {
+    defer { route = nil }
+    return route
+  }
+
+  @objc private func opened() {
+    endExtra()
+    UIApplication.shared.applicationIconBadgeNumber = 0
+    timer?.invalidate()
+    guard Self.on, UserDefaults.standard.bool(forKey: "zane.notices.ready") else { return }
+    check { _ in }
+    timer = Timer.scheduledTimer(withTimeInterval: 20, repeats: true) { [weak self] _ in self?.check { _ in } }
+  }
+
+  @objc private func closed() {
+    guard Self.on, UserDefaults.standard.bool(forKey: "zane.notices.ready") else { timer?.invalidate(); return }
+    plan()
+    // iOS gives about half a minute: the timer goes on until then, so a quick reply still comes at once
+    endExtra()
+    extra = UIApplication.shared.beginBackgroundTask { [weak self] in
+      self?.timer?.invalidate()
+      self?.endExtra()
+    }
+  }
+
+  private func endExtra() {
+    guard extra != .invalid else { return }
+    UIApplication.shared.endBackgroundTask(extra)
+    extra = .invalid
+  }
+
+  private func plan() {
+    let next = BGAppRefreshTaskRequest(identifier: Self.task)
+    next.earliestBeginDate = Date(timeIntervalSinceNow: 15 * 60)
+    try? BGTaskScheduler.shared.submit(next)
+  }
+
+  private func run(_ work: BGTask) {
+    guard Self.on else { return work.setTaskCompleted(success: true) }
+    plan()
+    var done = false
+    let finish: (Bool) -> Void = { ok in
+      DispatchQueue.main.async {
+        guard !done else { return }
+        done = true
+        work.setTaskCompleted(success: ok)
+      }
+    }
+    work.expirationHandler = { finish(false) }
+    check(finish)
+  }
+
+  static func show(id: String, title: String, text: String, open: String) {
+    let content = UNMutableNotificationContent()
+    content.title = title
+    content.body = text
+    content.sound = .default
+    content.userInfo = ["open": open]
+    UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: content, trigger: nil), withCompletionHandler: nil)
+  }
+
+  // MARK: the server
+
+  private func call(_ path: String, body: [String: Any]?, headers: [String: String], _ then: @escaping ([String: Any]?) -> Void) {
+    guard let url = URL(string: Self.server + path) else { return then(nil) }
+    var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 12)
+    for (k, v) in headers { request.setValue(v, forHTTPHeaderField: k) }
+    if let body = body {
+      request.httpMethod = "POST"
+      request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+      request.httpBody = try? JSONSerialization.data(withJSONObject: body)
+    }
+    URLSession.shared.dataTask(with: request) { data, _, _ in
+      let answer = data.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any]
+      DispatchQueue.main.async { then(answer) }
+    }.resume()
+  }
+
+  /// The same signed hello as in ios_gate.dart. skew = the server's clock minus this phone's.
+  private func hello(skew: Int64 = 0, again: Bool = true, _ then: @escaping (Bool) -> Void) {
+    if !ticket.isEmpty, Date() < ticketUntil { return then(true) }
+    let now = Int64(Date().timeIntervalSince1970 * 1000)
+    let at = now + skew
+    let nonce = UUID().uuidString
+    guard let pub = try? DeviceKey.publicKey(), let sig = try? DeviceKey.sign(Data("zanebot-ios|\(at)|\(nonce)".utf8)) else { return then(false) }
+    let body: [String: Any] = ["pub": pub.base64EncodedString(), "sig": sig.base64EncodedString(), "at": at, "nonce": nonce]
+    call("/api/ios/hello", body: body, headers: [:]) { answer in
+      if let t = answer?["ticket"] as? String {
+        self.ticket = t
+        self.ticketUntil = Date(timeIntervalSinceNow: 5 * 3600)
+        return then(true)
+      }
+      if again, answer?["error"] as? String == "clock", let server = (answer?["now"] as? NSNumber)?.int64Value {
+        return self.hello(skew: server - now, again: false, then)
+      }
+      then(false)
+    }
+  }
+
+  private func check(_ then: @escaping (Bool) -> Void) {
+    if busy { return then(true) }
+    busy = true
+    hello { ok in
+      guard ok else { self.busy = false; return then(false) }
+      let last = (UserDefaults.standard.object(forKey: Self.lastKey) as? NSNumber)?.int64Value ?? 0
+      self.call("/api/ios/notices?after=\(last)", body: nil, headers: ["x-ios": self.ticket]) { answer in
+        self.busy = false
+        guard let items = answer?["items"] as? [[String: Any]] else {
+          self.ticket = ""
+          return then(false)
+        }
+        var newest = last
+        for item in items {
+          guard let id = (item["id"] as? NSNumber)?.int64Value, id > last else { continue }
+          newest = max(newest, id)
+          Self.show(id: "zane-\(id)", title: item["title"] as? String ?? "Zanebot", text: item["body"] as? String ?? "", open: item["open"] as? String ?? "")
+        }
+        if newest > last { UserDefaults.standard.set(NSNumber(value: newest), forKey: Self.lastKey) }
+        then(true)
+      }
+    }
+  }
+
+  // MARK: UNUserNotificationCenterDelegate
+
+  /// The app is open: the notice still shows at the top.
+  func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification, withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+    if #available(iOS 14, *) { completionHandler([.banner, .list, .sound]) } else { completionHandler([.alert, .sound]) }
+  }
+
+  /// A tap: the Dart side asks for the page when the app comes to the front (pendingRoute).
+  func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler completionHandler: @escaping () -> Void) {
+    route = response.notification.request.content.userInfo["open"] as? String
+    completionHandler()
   }
 }
