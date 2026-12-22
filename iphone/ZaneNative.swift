@@ -38,6 +38,13 @@ final class ZaneNative: NSObject, FlutterPlugin {
 
   // MARK: - vidro/native
 
+  /// Sound out of the loudspeaker, also with the silent switch on and after the microphone was used.
+  private static func speaker() {
+    let s = AVAudioSession.sharedInstance()
+    if s.category != .playback { try? s.setCategory(.playback, mode: .default, options: []) }
+    try? s.setActive(true)
+  }
+
   private func native(_ call: FlutterMethodCall, _ result: @escaping FlutterResult) {
     let args = call.arguments as? [String: Any] ?? [:]
     switch call.method {
@@ -67,6 +74,9 @@ final class ZaneNative: NSObject, FlutterPlugin {
       result(Self.integrity())
     case "isOnline":
       result(online)
+    case "speaker":
+      Self.speaker()
+      result(true)
     case "verify":
       result(false)
     default:
@@ -155,6 +165,7 @@ final class ZaneNative: NSObject, FlutterPlugin {
       guard let url = URL(string: uri), url.scheme == "https" else {
         return result(FlutterError(code: "media", message: "bad address", details: nil))
       }
+      Self.speaker()
       let page = AVPlayerViewController()
       page.player = AVPlayer(url: url)
       present(page, result)

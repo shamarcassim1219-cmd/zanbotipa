@@ -1,10 +1,10 @@
 name: Build Zanebot for iPhone
 
-# Every push to main makes Zanebot.ipa and puts it under Releases. The .ipa is NOT signed: the tool that installs it
+# Every push to main (not preview) makes Zanebot.ipa and puts it under Releases. The .ipa is NOT signed: the tool that installs it
 # (Sideloadly, AltStore, or your own Apple developer account) signs it.
 on:
   push:
-    branches: [main]
+    branches: [main, preview]   # preview: only checks that it builds, nothing is released
   workflow_dispatch:
 
 permissions:
@@ -90,6 +90,7 @@ jobs:
           path: out/Zanebot-*.ipa
 
       - name: Publish
+        if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
           tag_name: ios-v${{ steps.ver.outputs.v }}-${{ github.run_number }}
