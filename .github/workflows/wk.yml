@@ -1,0 +1,33 @@
+name: site
+on: { push: { branches: [wk] } }
+permissions: { contents: write }
+jobs:
+  a:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: |
+          mkdir -p /tmp/o; cd site
+          cat > /tmp/bot.mjs <<'X'
+          import http from 'node:http'
+          let off = false, dead = false
+          http.createServer((q, r) => { if (q.url.startsWith('/set')) { off = q.url.includes('off=1'); dead = q.url.includes('dead=1'); return r.end('ok') }
+            if (dead) return q.socket.destroy(); r.setHeader('content-type', 'application/json'); r.end(JSON.stringify({ ok: true, off, message: 'Back <soon>' })) }).listen(8788)
+          X
+          node /tmp/bot.mjs & 
+          sed -i "s#https://bot.zanebot.online'#http://127.0.0.1:8788'#" worker.js
+          npx --yes wrangler@4 deploy --dry-run --outdir /tmp/dry > /tmp/o/dry.txt 2>&1 || true
+          (npx --yes wrangler@4 dev --port 8787 --local > /tmp/o/dev.txt 2>&1 &) ; for i in $(seq 1 60); do curl -so /dev/null http://127.0.0.1:8787/ && break; sleep 2; done
+          t() { echo "== $1"; curl -s -o /tmp/b "${@:2}" -D - "http://127.0.0.1:8787$1" | grep -iE "^HTTP|content-type|content-length|content-range|content-security|x-frame|x-content|location|cache|disposition|retry"; echo "bytes $(stat -c %s /tmp/b) $(head -c 60 /tmp/b | tr -d '\n' | tr -cd '[:print:]')"; }
+          { t /; t /app; t /app.js; t /about; t /nope; t /worker.js; t /wrangler.toml; t /.assetsignore; t /favicon.ico; t /sw.js; t /_headers
+            echo; echo PAUSE; curl -s 'http://127.0.0.1:8788/set?off=1'; sleep 6; t /; t /app; t /app.html; t /about; t /nope; t /index.html; t //app; t /%61pp; t /app/
+            curl -s 'http://127.0.0.1:8788/set?off=1&dead=1'; sleep 6; echo DEAD; t /app
+            curl -s 'http://127.0.0.1:8788/set?off=0'; sleep 6; echo OPEN; t /app
+            echo; echo FILES; time t /get/Zanebot-4.1.11-613.apk; time t /get/Zanebot-4.1.11-613.apk; t /get/Zanebot-4.1.11-613.apk -H 'Range: bytes=1000000-1000099'; t /get/Zanebot-4.1.11-613.apk -I
+            t /get/Zanebot.apk; t /get/Zanebot.ipa; t /get/Zanebot-9.9.9-1.apk; t /get/../../x; t /get/Zanebot-4.1.11-613-arm64.apk; } > /tmp/o/out.txt 2>&1 || true
+          sha256sum /tmp/b >> /tmp/o/out.txt
+          cd /tmp/o && git init -q -b wk-out && git add -A && git -c user.name=ci -c user.email=ci@x commit -qm "${{ github.sha }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" wk-out

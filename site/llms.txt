@@ -1,0 +1,25 @@
+# Zanebot
+
+> Zanebot is a free app for running your own WhatsApp and Telegram bot. It is available as an APK for Android, an IPA for iPhone (iOS 15 or newer) and a Web App for Android, iPhone and Windows browsers.
+
+## Key facts
+- App name: Zanebot
+- Platforms: Android (APK), iPhone (IPA, installed with a computer), and any browser on Android, iPhone and Windows (Web App)
+- Price: free to download; a Pro plan unlocks extra tools
+- Languages: English, Sinhala, Tamil
+- Official site: https://zanebot.online/ (the only official download site)
+- Zanebot is independent and not connected with WhatsApp or Telegram
+
+## Pages
+- [Home](https://zanebot.online/): downloads, features, install steps, FAQ
+- [Download](https://zanebot.online/download): APK, IPA and Web App
+- [iPhone](https://zanebot.online/iphone): how to install the IPA
+- [Web App](https://zanebot.online/web-app): use Zanebot in the browser
+- [Android install guide](https://zanebot.online/how-to-install)
+- [Features](https://zanebot.online/features)
+- [About](https://zanebot.online/about)
+- [FAQ](https://zanebot.online/faq)
+- [Troubleshooting](https://zanebot.online/troubleshooting)
+- [Privacy](https://zanebot.online/privacy)
+- [සිංහල](https://zanebot.online/si)
+- [தமிழ்](https://zanebot.online/ta)
