@@ -35,7 +35,7 @@ jobs:
   # Building is not enough: the app is opened on a pretend iPhone and must still be running after half a minute.
   # Nothing is built for release or published when it closes by itself.
   opens:
-    runs-on: macos-latest
+    runs-on: macos-15-intel   # macos-latest was often not available for 15 minutes and the check was cancelled
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
