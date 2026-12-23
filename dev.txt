@@ -1,0 +1,42 @@
+
+ ⛅️ wrangler 4.177.0
+────────────────────
+Your Worker has access to the following bindings:
+Binding            Resource      Mode
+env.ASSETS         Assets        local
+
+⎔ Starting local server...
+[wrangler:info] ✨ Parsed 9 valid header rules.
+[wrangler:info] Ready on http://localhost:8787
+[wrangler:info] GET / 200 OK (31ms)
+[wrangler:info] GET / 200 OK (5ms)
+[wrangler:info] GET /app 200 OK (6ms)
+[wrangler:info] GET /app.js 200 OK (2ms)
+[wrangler:info] GET /about 200 OK (6ms)
+[wrangler:info] GET /nope 404 Not Found (7ms)
+[wrangler:info] GET /worker.js 404 Not Found (5ms)
+[wrangler:info] GET /wrangler.toml 404 Not Found (5ms)
+[wrangler:info] GET /.assetsignore 404 Not Found (5ms)
+[wrangler:info] GET /favicon.ico 200 OK (2ms)
+[wrangler:info] GET /sw.js 200 OK (5ms)
+[wrangler:info] GET /_headers 404 Not Found (5ms)
+[wrangler:info] GET / 503 Service Unavailable (11ms)
+[wrangler:info] GET /app 503 Service Unavailable (5ms)
+[wrangler:info] GET /app.html 503 Service Unavailable (4ms)
+[wrangler:info] GET /about 503 Service Unavailable (6ms)
+[wrangler:info] GET /nope 503 Service Unavailable (4ms)
+[wrangler:info] GET /index.html 503 Service Unavailable (4ms)
+[wrangler:info] GET //app 503 Service Unavailable (4ms)
+[wrangler:info] GET /%61pp 503 Service Unavailable (4ms)
+[wrangler:info] GET /app/ 503 Service Unavailable (4ms)
+[wrangler:info] GET /app 503 Service Unavailable (8ms)
+[wrangler:info] GET /app 200 OK (13ms)
+[wrangler:info] GET /get/Zanebot-4.1.11-613.apk 200 OK (1878ms)
+[wrangler:info] GET /get/Zanebot-4.1.11-613.apk 200 OK (4ms)
+[wrangler:info] GET /get/Zanebot-4.1.11-613.apk 206 Partial Content (82ms)
+[wrangler:info] HEAD /get/Zanebot-4.1.11-613.apk 200 OK (6ms)
+[wrangler:info] GET /get/Zanebot.apk 200 OK (453ms)
+[wrangler:info] GET /get/Zanebot.ipa 200 OK (429ms)
+[wrangler:info] GET /get/Zanebot-9.9.9-1.apk 404 Not Found (198ms)
+[wrangler:info] GET /x 404 Not Found (6ms)
+[wrangler:info] GET /get/Zanebot-4.1.11-613-arm64.apk 404 Not Found (233ms)

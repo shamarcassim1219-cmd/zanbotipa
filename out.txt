@@ -1,0 +1,316 @@
+== /
+HTTP/1.1 200 OK
+Content-Length: 28897
+Content-Type: text/html; charset=utf-8
+Cache-Control: public, max-age=0, must-revalidate
+CF-Cache-Status: HIT
+permissions-policy: camera=(), microphone=(), geolocation=()
+x-content-type-options: nosniff
+x-frame-options: DENY
+bytes 28897 <!doctype html><html lang="en"><head><meta charset="utf-8
+== /app
+HTTP/1.1 200 OK
+Content-Length: 1178
+Content-Type: text/html; charset=utf-8
+Cache-Control: public, max-age=0, must-revalidate
+CF-Cache-Status: HIT
+content-security-policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https: data: blob:; media-src blob:; font-src 'self'; connect-src https://bot.zanebot.online; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; require-trusted-types-for 'script'
+permissions-policy: camera=(), microphone=(), geolocation=()
+permissions-policy: camera=(), microphone=(self), geolocation=()
+x-content-type-options: nosniff
+x-frame-options: DENY
+bytes 1178 <!doctype html><html lang="en"><head><meta charset="utf-8
+== /app.js
+HTTP/1.1 200 OK
+Content-Length: 112288
+Content-Type: text/javascript; charset=utf-8
+Cache-Control: public, max-age=0, must-revalidate
+CF-Cache-Status: HIT
+permissions-policy: camera=(), microphone=(), geolocation=()
+x-content-type-options: nosniff
+x-frame-options: DENY
+bytes 112288 (function () {  'use strict';  if (window.top !== window.s
+== /about
+HTTP/1.1 200 OK
+Content-Length: 19450
+Content-Type: text/html; charset=utf-8
+Cache-Control: public, max-age=0, must-revalidate
+CF-Cache-Status: HIT
+permissions-policy: camera=(), microphone=(), geolocation=()
+x-content-type-options: nosniff
+x-frame-options: DENY
+bytes 19450 <!doctype html><html lang="en"><head><meta charset="utf-8
+== /nope
+HTTP/1.1 404 Not Found
+Content-Length: 15058
+Content-Type: text/html; charset=utf-8
+Cache-Control: public, max-age=0, must-revalidate
+CF-Cache-Status: HIT
+permissions-policy: camera=(), microphone=(), geolocation=()
+x-content-type-options: nosniff
+x-frame-options: DENY
+bytes 15058 <!doctype html><html lang="en"><head><meta charset="utf-8
+== /worker.js
+HTTP/1.1 404 Not Found
+Content-Length: 15058
+Content-Type: text/html; charset=utf-8
+Cache-Control: public, max-age=0, must-revalidate
+CF-Cache-Status: HIT
+permissions-policy: camera=(), microphone=(), geolocation=()
+x-content-type-options: nosniff
+x-frame-options: DENY
+bytes 15058 <!doctype html><html lang="en"><head><meta charset="utf-8
+== /wrangler.toml
+HTTP/1.1 404 Not Found
+Content-Length: 15058
+Content-Type: text/html; charset=utf-8
+Cache-Control: public, max-age=0, must-revalidate
+CF-Cache-Status: HIT
+permissions-policy: camera=(), microphone=(), geolocation=()
+x-content-type-options: nosniff
+x-frame-options: DENY
+bytes 15058 <!doctype html><html lang="en"><head><meta charset="utf-8
+== /.assetsignore
+HTTP/1.1 404 Not Found
+Content-Length: 15058
+Content-Type: text/html; charset=utf-8
+Cache-Control: public, max-age=0, must-revalidate
+CF-Cache-Status: HIT
+permissions-policy: camera=(), microphone=(), geolocation=()
+x-content-type-options: nosniff
+x-frame-options: DENY
+bytes 15058 <!doctype html><html lang="en"><head><meta charset="utf-8
+== /favicon.ico
+HTTP/1.1 200 OK
+Content-Length: 5696
+Content-Type: image/vnd.microsoft.icon
+Cache-Control: public, max-age=0, must-revalidate
+CF-Cache-Status: HIT
+permissions-policy: camera=(), microphone=(), geolocation=()
+x-content-type-options: nosniff
+x-frame-options: DENY
+bytes 5696  `F   00 <@@
+== /sw.js
+HTTP/1.1 200 OK
+Content-Length: 1801
+Content-Type: text/javascript; charset=utf-8
+Cache-Control: no-cache
+CF-Cache-Status: HIT
+permissions-policy: camera=(), microphone=(), geolocation=()
+x-content-type-options: nosniff
+x-frame-options: DENY
+bytes 1801 // The web app on the home screen: opens also with a weak co
+== /_headers
+HTTP/1.1 404 Not Found
+Content-Length: 15058
+Content-Type: text/html; charset=utf-8
+Cache-Control: public, max-age=0, must-revalidate
+CF-Cache-Status: HIT
+permissions-policy: camera=(), microphone=(), geolocation=()
+x-content-type-options: nosniff
+x-frame-options: DENY
+bytes 15058 <!doctype html><html lang="en"><head><meta charset="utf-8
+
+PAUSE
+ok== /
+HTTP/1.1 503 Service Unavailable
+Content-Length: 906
+Content-Type: text/html; charset=utf-8
+Cache-Control: no-store
+Retry-After: 300
+content-security-policy: default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'
+x-content-type-options: nosniff
+x-frame-options: DENY
+bytes 906 <!doctype html><html lang="en"><head><meta charset="utf-8"><
+== /app
+HTTP/1.1 503 Service Unavailable
+Content-Length: 906
+Content-Type: text/html; charset=utf-8
+Cache-Control: no-store
+Retry-After: 300
+content-security-policy: default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'
+x-content-type-options: nosniff
+x-frame-options: DENY
+bytes 906 <!doctype html><html lang="en"><head><meta charset="utf-8"><
+== /app.html
+HTTP/1.1 503 Service Unavailable
+Content-Length: 906
+Content-Type: text/html; charset=utf-8
+Cache-Control: no-store
+Retry-After: 300
+content-security-policy: default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'
+x-content-type-options: nosniff
+x-frame-options: DENY
+bytes 906 <!doctype html><html lang="en"><head><meta charset="utf-8"><
+== /about
+HTTP/1.1 503 Service Unavailable
+Content-Length: 906
+Content-Type: text/html; charset=utf-8
+Cache-Control: no-store
+Retry-After: 300
+content-security-policy: default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'
+x-content-type-options: nosniff
+x-frame-options: DENY
+bytes 906 <!doctype html><html lang="en"><head><meta charset="utf-8"><
+== /nope
+HTTP/1.1 503 Service Unavailable
+Content-Length: 906
+Content-Type: text/html; charset=utf-8
+Cache-Control: no-store
+Retry-After: 300
+content-security-policy: default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'
+x-content-type-options: nosniff
+x-frame-options: DENY
+bytes 906 <!doctype html><html lang="en"><head><meta charset="utf-8"><
+== /index.html
+HTTP/1.1 503 Service Unavailable
+Content-Length: 906
+Content-Type: text/html; charset=utf-8
+Cache-Control: no-store
+Retry-After: 300
+content-security-policy: default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'
+x-content-type-options: nosniff
+x-frame-options: DENY
+bytes 906 <!doctype html><html lang="en"><head><meta charset="utf-8"><
+== //app
+HTTP/1.1 503 Service Unavailable
+Content-Length: 906
+Content-Type: text/html; charset=utf-8
+Cache-Control: no-store
+Retry-After: 300
+content-security-policy: default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'
+x-content-type-options: nosniff
+x-frame-options: DENY
+bytes 906 <!doctype html><html lang="en"><head><meta charset="utf-8"><
+== /%61pp
+HTTP/1.1 503 Service Unavailable
+Content-Length: 906
+Content-Type: text/html; charset=utf-8
+Cache-Control: no-store
+Retry-After: 300
+content-security-policy: default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'
+x-content-type-options: nosniff
+x-frame-options: DENY
+bytes 906 <!doctype html><html lang="en"><head><meta charset="utf-8"><
+== /app/
+HTTP/1.1 503 Service Unavailable
+Content-Length: 906
+Content-Type: text/html; charset=utf-8
+Cache-Control: no-store
+Retry-After: 300
+content-security-policy: default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'
+x-content-type-options: nosniff
+x-frame-options: DENY
+bytes 906 <!doctype html><html lang="en"><head><meta charset="utf-8"><
+okDEAD
+== /app
+HTTP/1.1 503 Service Unavailable
+Content-Length: 906
+Content-Type: text/html; charset=utf-8
+Cache-Control: no-store
+Retry-After: 300
+content-security-policy: default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'
+x-content-type-options: nosniff
+x-frame-options: DENY
+bytes 906 <!doctype html><html lang="en"><head><meta charset="utf-8"><
+okOPEN
+== /app
+HTTP/1.1 200 OK
+Content-Length: 1178
+Content-Type: text/html; charset=utf-8
+Cache-Control: public, max-age=0, must-revalidate
+CF-Cache-Status: HIT
+content-security-policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https: data: blob:; media-src blob:; font-src 'self'; connect-src https://bot.zanebot.online; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; require-trusted-types-for 'script'
+permissions-policy: camera=(), microphone=(), geolocation=()
+permissions-policy: camera=(), microphone=(self), geolocation=()
+x-content-type-options: nosniff
+x-frame-options: DENY
+bytes 1178 <!doctype html><html lang="en"><head><meta charset="utf-8
+
+FILES
+== /get/Zanebot-4.1.11-613.apk
+HTTP/1.1 200 OK
+Content-Length: 67964653
+Content-Type: application/vnd.android.package-archive
+Cache-Control: public, max-age=2592000
+Content-Disposition: attachment; filename="Zanebot-4.1.11.apk"
+CF-Cache-Status: HIT
+x-content-type-options: nosniff
+bytes 67964653 PK!!ua]389META-INF/com/android/build/gra
+
+real	0m2.163s
+user	0m0.005s
+sys	0m0.058s
+== /get/Zanebot-4.1.11-613.apk
+HTTP/1.1 200 OK
+Content-Length: 67964653
+Content-Type: application/vnd.android.package-archive
+Cache-Control: public, max-age=2592000
+Content-Disposition: attachment; filename="Zanebot-4.1.11.apk"
+CF-Cache-Status: HIT
+x-content-type-options: nosniff
+bytes 67964653 PK!!ua]389META-INF/com/android/build/gra
+
+real	0m0.354s
+user	0m0.006s
+sys	0m0.065s
+== /get/Zanebot-4.1.11-613.apk
+HTTP/1.1 206 Partial Content
+Content-Length: 100
+Content-Type: application/vnd.android.package-archive
+Content-Range: bytes 1000000-1000099/67964653
+Cache-Control: public, max-age=2592000
+Content-Disposition: attachment; filename="Zanebot-4.1.11.apk"
+CF-Cache-Status: HIT
+x-content-type-options: nosniff
+bytes 100 `Kse*%<Y7:;V]x3TFiNi 3}9LG9f5
+== /get/Zanebot-4.1.11-613.apk
+HTTP/1.1 200 OK
+Content-Length: 67964653
+Content-Type: application/vnd.android.package-archive
+Cache-Control: public, max-age=2592000
+Content-Disposition: attachment; filename="Zanebot-4.1.11.apk"
+CF-Cache-Status: HIT
+x-content-type-options: nosniff
+bytes 353 HTTP/1.1 200 OKContent-Length: 67964653Date: Wed, 23 Dec
+== /get/Zanebot.apk
+HTTP/1.1 200 OK
+Content-Length: 67964653
+Content-Type: application/vnd.android.package-archive
+Cache-Control: public, max-age=2592000
+Content-Disposition: attachment; filename="Zanebot-4.1.11.apk"
+CF-Cache-Status: HIT
+x-content-type-options: nosniff
+bytes 67964653 PK!!ua]389META-INF/com/android/build/gra
+== /get/Zanebot.ipa
+HTTP/1.1 200 OK
+Content-Length: 9053658
+Content-Type: application/octet-stream
+Cache-Control: public, max-age=2592000
+Content-Disposition: attachment; filename="Zanebot.ipa"
+CF-Cache-Status: HIT
+x-content-type-options: nosniff
+bytes 9053658 PKr]Payload/UTHE+kHE+kux
+== /get/Zanebot-9.9.9-1.apk
+HTTP/1.1 404 Not Found
+Content-Length: 9
+Content-Type: text/plain;charset=UTF-8
+Cache-Control: no-store
+bytes 9 Not found
+== /get/../../x
+HTTP/1.1 404 Not Found
+Content-Length: 15058
+Content-Type: text/html; charset=utf-8
+Cache-Control: public, max-age=0, must-revalidate
+CF-Cache-Status: HIT
+permissions-policy: camera=(), microphone=(), geolocation=()
+x-content-type-options: nosniff
+x-frame-options: DENY
+bytes 15058 <!doctype html><html lang="en"><head><meta charset="utf-8
+== /get/Zanebot-4.1.11-613-arm64.apk
+HTTP/1.1 404 Not Found
+Content-Length: 9
+Content-Type: text/plain;charset=UTF-8
+Cache-Control: no-store
+bytes 9 Not found
+e3ebaa16dd9d9b9fc107c42183fb6cf9d22927e1af03dbbdfa0ccc38e4e4ac31  /tmp/b
