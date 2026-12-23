@@ -43,6 +43,8 @@ p.update({
     "NSPhotoLibraryAddUsageDescription": "To save your downloads to Photos.",
     "NSCameraUsageDescription": "To take a photo or video to send.",
     "NSMicrophoneUsageDescription": "To record voice messages.",
+    "NSLocationWhenInUseUsageDescription": "To share your location in a chat.",
+    "NSContactsUsageDescription": "To choose a contact to share in a chat.",
     "UIFileSharingEnabled": True,
     "LSSupportsOpeningDocumentsInPlace": True,
     "ITSAppUsesNonExemptEncryption": False,
