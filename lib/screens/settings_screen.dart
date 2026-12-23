@@ -95,7 +95,7 @@ class _UpdateBanner extends StatelessWidget {
                       ? tx('Update now to get the newest features and fixes.')
                       : dl['wait'] == 'wifi'
                           ? tx('It will download by itself on Wi-Fi.')
-                          : '${tx('Downloading in the background')}${f == null ? '…' : ' ${(f * 100).round()}%'}',
+                          : '${tx('Downloading in the background')}${f == null || f < 0.01 ? '…' : ' ${(f * 100).round()}%'}',
               style: TextStyle(color: VC.sub, fontSize: 12.5),
             ),
             if (state == 'running' && dl['wait'] != 'wifi') ...[
@@ -182,7 +182,7 @@ class SettingsScreen extends StatelessWidget {
                 _Row(Icons.notifications_rounded, const Color(0xFFFF9500), tr('notifications'), tr('notificationsSub'),
                     () => NotifPref.I.set(!NotifPref.I.value),
                     toggle: NotifPref.I.value),
-                _Row(Icons.card_giftcard_rounded, const Color(0xFF229ED9), tr('invite'), tr('inviteRow'),
+                _Row(Icons.card_giftcard_rounded, const Color(0xFF229ED9), tr('invite'), '',
                     () => _open(context, const InviteScreen())),
               ]),
               const SizedBox(height: 18),
