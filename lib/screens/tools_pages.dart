@@ -5,7 +5,6 @@ import 'dart:typed_data';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:chewie/chewie.dart';
 import 'package:file_selector/file_selector.dart';
-import 'package:flutter_contacts/flutter_contacts.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -1351,13 +1350,11 @@ class _ChatPageState extends State<ChatPage> {
   Future<void> _contact() async {
     if (_sending) return;
     try {
-      if (!await FlutterContacts.requestPermission(readonly: true)) { if (mounted) _toast(context, tr('contactDenied')); return; }
-      final picked = await FlutterContacts.openExternalPick();
-      if (picked == null || !mounted) return;
-      final full = await FlutterContacts.getContact(picked.id, withProperties: true, withPhoto: false);
-      if (full == null || !mounted) return;
+      // the iPhone's own contact list (see ZaneNative.swift): the app gets only the one that is tapped, so nothing has to be allowed
+      final c = await const MethodChannel('zane/media').invokeMapMethod<String, String>('pickContact');
+      if (c == null || !mounted) return;
       setState(() => _sending = true);
-      final r = await BotApi.I.sendContact(widget.jid, full.displayName, full.toVCard());
+      final r = await BotApi.I.sendContact(widget.jid, c['name'] ?? '', c['vcard'] ?? '');
       if (mounted) setState(() => _set(r));
       _toBottom();
     } catch (e) {

@@ -2,6 +2,7 @@ import AVFoundation
 import AVKit
 import AuthenticationServices
 import BackgroundTasks
+import ContactsUI
 import CryptoKit
 import Flutter
 import Network
@@ -18,6 +19,7 @@ final class ZaneNative: NSObject, FlutterPlugin {
   private var online = true
   private var login: ASWebAuthenticationSession?
   private var preview: URL?
+  private var contact: FlutterResult?
 
   static func register(with registrar: FlutterPluginRegistrar) {
     let me = ZaneNative()
@@ -173,6 +175,8 @@ final class ZaneNative: NSObject, FlutterPlugin {
       present(page, result)
     case "share":
       share(fileURL(uri), result)
+    case "pickContact":
+      pickContact(result)
     case "shareText":
       share(args["text"] as? String ?? "", result)
     case "play":
@@ -277,6 +281,47 @@ final class ZaneNative: NSObject, FlutterPlugin {
 
 extension ZaneNative: ASWebAuthenticationPresentationContextProviding {
   func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor { window() ?? ASPresentationAnchor() }
+}
+
+/// Choosing one contact to share in a chat.
+extension ZaneNative: CNContactPickerDelegate {
+  func pickContact(_ result: @escaping FlutterResult) {
+    picked(nil)   // an earlier list that was closed without an answer
+    guard let host = top() else { return result(FlutterError(code: "media", message: "no window", details: nil)) }
+    contact = result
+    let page = CNContactPickerViewController()
+    page.delegate = self
+    host.present(page, animated: true)
+  }
+
+  private func picked(_ value: Any?) {
+    let done = contact
+    contact = nil
+    done?(value)
+  }
+
+  func contactPickerDidCancel(_ picker: CNContactPickerViewController) { picked(nil) }
+
+  func contactPicker(_ picker: CNContactPickerViewController, didSelect c: CNContact) {
+    func clean(_ s: String) -> String {
+      s.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: ";", with: "\\;").replacingOccurrences(of: ",", with: "\\,")
+        .replacingOccurrences(of: "\r", with: " ").replacingOccurrences(of: "\n", with: " ")
+    }
+    let phones = c.phoneNumbers.prefix(10).map { $0.value.stringValue }
+    var name = [c.givenName, c.familyName].filter { !$0.isEmpty }.joined(separator: " ")
+    if name.isEmpty { name = c.organizationName }
+    if name.isEmpty { name = phones.first ?? "Contact" }
+    name = String(name.prefix(100))
+    var lines = ["BEGIN:VCARD", "VERSION:3.0", "N:\(clean(c.familyName));\(clean(c.givenName));;;", "FN:\(clean(name))"]
+    for p in phones {
+      // with the number in "waid" WhatsApp shows its Message button (only sure for a number with its country code)
+      let digits = p.filter { ("0"..."9").contains($0) }
+      lines.append(p.trimmingCharacters(in: .whitespaces).hasPrefix("+") ? "TEL;type=CELL;waid=\(digits):\(clean(p))" : "TEL;type=CELL:\(clean(p))")
+    }
+    for e in c.emailAddresses.prefix(5) { lines.append("EMAIL:\(clean(e.value as String))") }
+    lines.append("END:VCARD")
+    picked(["name": name, "vcard": lines.joined(separator: "\n")])
+  }
 }
 
 extension ZaneNative: QLPreviewControllerDataSource {
