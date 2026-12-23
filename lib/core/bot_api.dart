@@ -140,6 +140,14 @@ class BotApi {
   /// {present: bool, promo: {code, percent, until, pending} | null}
   Future<Map<String, dynamic>> promoStatus() => _call('/api/promo/status');
   Future<Map<String, dynamic>> promoClaim() => _call('/api/promo/claim', body: const {});
+  /// A code of the Local Team, typed by a new account: {code, percent, until}
+  Future<Map<String, dynamic>> promoCode(String code) => _call('/api/promo/code', body: {'code': code});
+  Future<void> promoSkip() async {
+    try {
+      await _call('/api/promo/skip', body: const {});
+    } catch (_) {}
+  }
+
   Future<Map<String, dynamic>> promoCheck(String code) => _call('/api/promo/check', body: {'code': code});
 
   /// Headers for loading the bot's pictures (Image.network).
@@ -488,7 +496,8 @@ class BotApi {
       _call('/api/wallet/topup', body: {'amount': amount, 'ref': ref, 'slip': slipBase64, 'method': method});
   /// Pays plan #[offer] from the wallet: the days are added at once.
   /// Buys the days the person chose: what = 'pro' | 'voice'. [price] is the one that was shown.
-  Future<Map<String, dynamic>> walletBuyDays(String what, int days, double price) => _call('/api/wallet/buy', body: {'what': what, 'days': days, 'price': price});
+  Future<Map<String, dynamic>> walletBuyDays(String what, int days, double price, {String promo = ''}) =>
+      _call('/api/wallet/buy', body: {'what': what, 'days': days, 'price': price, 'promo': promo});
   Future<Map<String, dynamic>> walletBuy(int offer, {String offerId = '', String promo = ''}) =>
       _call('/api/wallet/buy', body: {'offer': offer, 'offerId': offerId, 'promo': promo});
 
@@ -512,8 +521,6 @@ class BotApi {
   /// Tells the team that I am typing in this chat.
   Future<void> supportTyping(String id) => _call('/api/support/typing', body: {'id': id});
   /// Leaves the AI helper: from now on the Local Team answers this chat.
-  Future<Map<String, dynamic>> supportHuman(String id) async =>
-      ((await _call('/api/support/human', body: {'id': id}))['thread'] as Map).cast<String, dynamic>();
   /// A photo sent in a help chat (load it with [headers]).
   String supportImgUrl(String id, String name) =>
       '${Config.botServer}/api/support/img?id=${Uri.encodeQueryComponent(id)}&name=${Uri.encodeQueryComponent(name)}&device=${Uri.encodeQueryComponent(_device)}';
