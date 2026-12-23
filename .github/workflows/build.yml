@@ -32,8 +32,55 @@ jobs:
           git -c user.name=build -c user.email=build@users.noreply.github.com commit -qm "check ${{ github.run_number }}"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" build-log-check
 
+  # Building is not enough: the app is opened on a pretend iPhone and must still be running after half a minute.
+  # Nothing is built for release or published when it closes by itself.
+  opens:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
+        with:
+          channel: stable
+          cache: true
+      - name: Build for the simulator
+        run: |
+          set -o pipefail
+          X=$(ls -d /Applications/Xcode_*.app | grep -viE 'beta|_rc|release_candidate' | sort -V | tail -1)
+          sudo xcode-select -s "$X/Contents/Developer" && xcodebuild -version
+          flutter create --org com.shamar --project-name videosaver --platforms ios . 
+          rm -rf test
+          python3 iphone/setup.py
+          flutter pub get
+          flutter build ios --simulator --debug
+      - name: Open it
+        run: |
+          set -uo pipefail
+          mkdir -p /tmp/shot
+          ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([p['udid'] for k in sorted(d) if 'iOS' in k for p in d[k] if p['name'].startswith('iPhone')][-1])")
+          xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b
+          APP=build/ios/iphonesimulator/Runner.app
+          BID=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$APP/Info.plist")
+          xcrun simctl install "$ID" "$APP" || exit 1
+          OUT=$(xcrun simctl launch "$ID" "$BID") || { echo "did not open"; exit 1; }
+          echo "$OUT"; PID=${OUT##*: }
+          sleep 40
+          xcrun simctl io "$ID" screenshot /tmp/shot/open.png
+          if kill -0 "$PID" 2>/dev/null; then echo "OPENS-OK" | tee /tmp/shot/result.txt; else
+            echo "CLOSED-BY-ITSELF" | tee /tmp/shot/result.txt
+            sleep 10; for f in ~/Library/Logs/DiagnosticReports/Runner*.ips; do [ -f "$f" ] && head -c 60000 "$f" > /tmp/shot/crash.txt; done
+            grep -n '"symbol"' /tmp/shot/crash.txt | head -30; exit 1
+          fi
+      - name: Keep the picture
+        if: always()
+        run: |
+          mkdir -p /tmp/shot && cd /tmp/shot && echo "${{ github.sha }}" > sha.txt && git init -q -b build-log-opens && git add .
+          git -c user.name=build -c user.email=build@users.noreply.github.com commit -qm "${{ github.sha }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" build-log-opens
+
   # GitHub is sometimes short of one kind of Mac, so both kinds are asked. They make the same .ipa.
   build:
+    needs: [check, opens]
     strategy:
       fail-fast: false
       matrix:
