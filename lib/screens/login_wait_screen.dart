@@ -91,9 +91,13 @@ class _LoginWaitScreenState extends State<LoginWaitScreen> with WidgetsBindingOb
           backgroundColor: VC.bg,
           appBar: AppBar(backgroundColor: VC.bg, elevation: 0, title: Text(tx('Log in'))),
           body: SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(28, 10, 28, 24),
-              child: Column(children: [
+            // fills the page and stands in its middle; on a small phone with big letters it can be moved up and down
+            child: LayoutBuilder(
+              builder: (c, box) => SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(28, 10, 28, 24),
+                child: ConstrainedBox(
+                constraints: BoxConstraints(minWidth: double.infinity, minHeight: (box.maxHeight - 34).clamp(0.0, double.infinity)),
+                child: IntrinsicHeight(child: Column(children: [
                 const Spacer(),
                 IconBubble(mail ? Icons.mark_email_unread_rounded : Icons.phonelink_lock_rounded, size: 92, bg: VC.card, fg: VC.green),
                 const SizedBox(height: 22),
@@ -122,7 +126,9 @@ class _LoginWaitScreenState extends State<LoginWaitScreen> with WidgetsBindingOb
                               if (mounted) setState(() => _sending = false);
                             }),
                 TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(tr('cancel'))),
-              ]),
+                ])),
+                ),
+              ),
             ),
           ),
         ),
