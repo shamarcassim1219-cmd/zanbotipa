@@ -10,7 +10,7 @@ import shutil
 
 root = pathlib.Path(__file__).resolve().parent.parent
 runner = root / "ios" / "Runner"
-ours = (root / "iphone" / "ZaneNative.swift").read_text()
+ours = "\n".join((root / "iphone" / f).read_text() for f in ("ZaneNative.swift", "VideoClip.swift"))
 
 # --- AppDelegate: register our channels next to the plugins ---
 f = runner / "AppDelegate.swift"
@@ -27,7 +27,7 @@ s, n = re.subn(
     lambda m: f"{m[1]}ZaneNotices.start()\n{m[1]}{m[2]}", s, count=1, flags=re.M)
 if n != 1:
     raise SystemExit("AppDelegate.swift has changed: no didFinishLaunching line found\n" + s)
-imports = re.findall(r"^import \w+$", ours, re.M)
+imports = list(dict.fromkeys(re.findall(r"^import \w+$", ours, re.M)))
 body = re.sub(r"^import \w+\n", "", ours, flags=re.M)
 have = set(re.findall(r"^import \w+$", s, re.M))
 f.write_text("".join(i + "\n" for i in imports if i not in have) + s + "\n" + body)

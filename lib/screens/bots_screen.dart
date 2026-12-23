@@ -18,7 +18,6 @@ import 'support_screen.dart';
 import 'buy_screen.dart';
 import 'terms_screen.dart';
 import 'whatsapp_manage.dart';
-import 'discord_page.dart';
 import 'telegram_manage.dart';
 
 /// The admin switched this box off.
@@ -58,7 +57,7 @@ class _BotsScreenState extends State<BotsScreen> {
   bool _busy = false, _agree = false;
   String? _errCode;
   Map<String, dynamic> _errData = const {};
-  // Not linked yet: false = the big WhatsApp / Telegram / Discord tiles, true = the number + "I agree" + pairing-code form.
+  // Not linked yet: false = the big WhatsApp / Telegram tiles, true = the number + "I agree" + pairing-code form.
   bool _showLink = false;
   bool _resetting = false;
   DateTime? _codeEnds; // the pairing code stops working then (3 minutes after it was made)
@@ -78,7 +77,11 @@ class _BotsScreenState extends State<BotsScreen> {
   /// Is this box in the phone's package (Pro has all of them)?
   bool _mine(String k) => _pro || AccountApi.I.isPro || BotApi.I.feats.contains(k);
 
-  bool _on(String k) => (BotApi.platformCache[k] as Map?)?['on'] != false;
+  /// Open for this person: switched on in the admin app and, for somebody without a bot of his own, not full.
+  bool _on(String k) {
+    final b = BotApi.platformCache[k] as Map?;
+    return b?['on'] != false && (b?['full'] != true || (k == 'tg' ? BotApi.I.tgLinked || BotApi.I.tguToken.isNotEmpty : BotApi.I.linked));
+  }
   String? _logo(String k) {
     final v = ((BotApi.platformCache[k] as Map?)?['logo'] as num?) ?? 0;
     return v > 0 ? BotApi.I.platformLogoUrl(k, v) : null;
@@ -602,7 +605,7 @@ class _BotsScreenState extends State<BotsScreen> {
     ];
   }
 
-  /// The three big tiles (WhatsApp, Telegram, Discord). Before a number is linked, the WhatsApp tile opens the number form.
+  /// The two big tiles (WhatsApp, Telegram). Before a number is linked, the WhatsApp tile opens the number form.
   List<Widget> _tiles() {
     final linked = BotApi.I.linked;
     return [
@@ -649,23 +652,6 @@ class _BotsScreenState extends State<BotsScreen> {
                 openIfAllowed(context, 'tg', () => _openPage(const TelegramManagePage()));
               }
             }),
-          ),
-        ),
-      ]),
-      const SizedBox(height: 12),
-      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Expanded(
-          child: _BotTile(
-            index: 2,
-            icon: Icons.sports_esports_rounded,
-            pro: false,
-            proOn: _pro,
-            title: 'Discord',
-            logo: _logo('discord'),
-            locked: !_on('discord'),
-            sub: !_on('discord') ? tr('notAvailableNow') : tx('Add the bot to your server'),
-            colors: const [Color(0xFF6D78F5), Color(0xFF3B45C4)],
-            onTap: () => _box('discord', 'Discord', () => _openPage(const DiscordPage())),
           ),
         ),
       ]),

@@ -54,6 +54,14 @@ jobs:
           X=$(ls -d /Applications/Xcode_*.app | grep -viE 'beta|_rc|release_candidate' | sort -V | tail -1)
           sudo xcode-select -s "$X/Contents/Developer" && xcodebuild -version
 
+      - name: Try the video cutter
+        if: github.ref == 'refs/heads/preview'
+        run: |
+          mkdir -p /tmp/log && swiftc -swift-version 5 iphone/VideoClip.swift iphone/test/main.swift -o /tmp/cliptest > /tmp/log/clip.txt 2>&1 && (/tmp/cliptest iphone/test/up.mp4 >> /tmp/log/clip.txt 2>&1 || true)
+          cat /tmp/log/clip.txt; cd /tmp/log && git init -q -b build-log-clip-${{ matrix.mac }} && git add clip.txt
+          git -c user.name=build -c user.email=build@users.noreply.github.com commit -qm "${{ github.sha }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" build-log-clip-${{ matrix.mac }}
+
       # The repo keeps only our own files: flutter create makes the Xcode project, setup.py puts our parts in.
       - name: Make the iPhone project
         run: |
@@ -65,7 +73,7 @@ jobs:
       - name: Version label
         id: ver
         run: |
-          V=$(grep '^version:' pubspec.yaml | sed 's/version: *//; s/+.*//')
+          V=$(grep '^version:' pubspec.yaml | sed 's/version: *//; s/+.*//; s/^\([0-9]*\.[0-9]*\)\.0$/\1/')
           echo "v=$V" >> "$GITHUB_OUTPUT"
           sed -i '' "s/static const appVersion = '.*';/static const appVersion = '$V';/" lib/core/config.dart
 

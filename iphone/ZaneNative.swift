@@ -74,6 +74,20 @@ final class ZaneNative: NSObject, FlutterPlugin {
       result(Self.integrity())
     case "isOnline":
       result(online)
+    case "clipVideo":
+      VideoClip.start(args["path"] as? String ?? "", startMs: args["start"] as? Int ?? 0, endMs: args["end"] as? Int ?? 0) { result($0) }
+    case "jpeg":
+      let made = VideoClip.jpeg(
+        rgba: (args["rgba"] as? FlutterStandardTypedData)?.data ?? Data(), width: args["w"] as? Int ?? 0, height: args["h"] as? Int ?? 0,
+        quality: Double(args["q"] as? Int ?? 88) / 100)
+      result(made.map { FlutterStandardTypedData(bytes: $0) })
+    case "clipProgress":
+      result(VideoClip.progress())
+    case "clipCancel":
+      VideoClip.cancel()
+      result(true)
+    case "videoFrames":
+      VideoClip.frames(args["path"] as? String ?? "", args["count"] as? Int ?? 8) { result($0.map { FlutterStandardTypedData(bytes: $0) }) }
     case "speaker":
       Self.speaker()
       result(true)
