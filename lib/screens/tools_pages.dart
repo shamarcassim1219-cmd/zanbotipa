@@ -646,8 +646,9 @@ class ChatFilterBar extends StatelessWidget {
 
 class ChatsPage extends StatefulWidget {
   final bool locked;
+  final bool archived; // the Archived folder
   final bool embedded; // used as a tab inside the WhatsApp bot page
-  const ChatsPage({super.key, this.locked = false, this.embedded = false});
+  const ChatsPage({super.key, this.locked = false, this.archived = false, this.embedded = false});
   @override
   State<ChatsPage> createState() => _ChatsPageState();
 }
@@ -674,14 +675,111 @@ class _ChatsPageState extends State<ChatsPage> {
     if (mounted) _toast(context, _favs.contains(j) ? tx('Added to favourites') : tx('Removed from favourites'));
   }
 
+  /// Long-press a chat: favourite it, delete it, or clear every chat (like WhatsApp's chat-list menu).
+  void _chatMenu(BuildContext c, Map m, VoidCallback reload) {
+    final fav = _fav(m);
+    showModalBottomSheet<void>(
+      context: c,
+      builder: (sheet) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ListTile(
+            leading: Icon(fav ? Icons.star_rounded : Icons.star_border_rounded, color: fav ? const Color(0xFFFFB300) : null),
+            title: Text(fav ? tx('Remove from favourites') : tx('Add to favourites')),
+            onTap: () { Navigator.pop(sheet); _toggleFav(m); },
+          ),
+          ListTile(
+            leading: Icon(m['archived'] == true ? Icons.unarchive_outlined : Icons.archive_outlined),
+            title: Text(m['archived'] == true ? tx('Unarchive') : tx('Archive')),
+            onTap: () { Navigator.pop(sheet); _archive(m, m['archived'] != true, reload); },
+          ),
+          ListTile(
+            leading: Icon(Icons.delete_outline_rounded, color: VC.red),
+            title: Text(tx('Delete chat'), style: TextStyle(color: VC.red)),
+            onTap: () { Navigator.pop(sheet); _deleteChat(c, m, reload); },
+          ),
+          ListTile(
+            leading: const Icon(Icons.delete_sweep_outlined),
+            title: Text(tx('Delete all chats')),
+            onTap: () { Navigator.pop(sheet); _clearAll(c, reload); },
+          ),
+        ]),
+      ),
+    );
+  }
+
+  Future<void> _deleteChat(BuildContext c, Map m, VoidCallback reload) async {
+    final ok = await showDialog<bool>(
+      context: c,
+      builder: (d) => AlertDialog(
+        title: Text(tx('Delete chat')),
+        content: Text(tx('Remove this chat from the list? A new message will start it again.')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d, false), child: Text(tr('cancel'))),
+          FilledButton(style: FilledButton.styleFrom(backgroundColor: VC.red), onPressed: () => Navigator.pop(d, true), child: Text(tx('Delete'))),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      await BotApi.I.removeChat(m['jid'].toString());
+      reload();
+    } catch (e) {
+      if (mounted) _toast(context, _err(e));
+    }
+  }
+
+  Future<void> _archive(Map m, bool on, VoidCallback reload) async {
+    try {
+      await BotApi.I.archiveChat(m['jid'].toString(), on);
+      reload();
+      if (mounted) _toast(context, on ? tx('Chat archived') : tx('Chat unarchived'));
+    } catch (e) {
+      if (mounted) _toast(context, _err(e));
+    }
+  }
+
+  Future<void> _clearAll(BuildContext c, VoidCallback reload) async {
+    final ok = await showDialog<bool>(
+      context: c,
+      builder: (d) => AlertDialog(
+        title: Text(tx('Delete all chats')),
+        content: Text(tx('Remove every chat from the list? New messages will start chats again.')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d, false), child: Text(tr('cancel'))),
+          FilledButton(style: FilledButton.styleFrom(backgroundColor: VC.red), onPressed: () => Navigator.pop(d, true), child: Text(tx('Delete all'))),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      await BotApi.I.clearChats();
+      reload();
+    } catch (e) {
+      if (mounted) _toast(context, _err(e));
+    }
+  }
+
   @override
   Widget build(BuildContext context) => _ListPage(
         embedded: widget.embedded,
-        title: widget.locked ? tr('tLocked') : tr('tChats'),
+        title: widget.archived ? tx('Archived') : widget.locked ? tr('tLocked') : tr('tChats'),
         empty: tr('noItems'),
         autoRefresh: const Duration(seconds: 15),
-        load: () async => (((await BotApi.I.api('/api/chats', query: {'locked': widget.locked ? '1' : '0'}))['chats'] as List?) ?? []).cast<Map>(),
+        load: () async => (((await BotApi.I.api('/api/chats', query: {'locked': widget.locked ? '1' : '0', 'archived': widget.archived ? '1' : '0'}))['chats'] as List?) ?? []).cast<Map>(),
         top: (c, all) => [
+          // the Archived folder, shown only on the normal list (like WhatsApp)
+          if (!widget.archived && !widget.locked)
+            InkWell(
+              onTap: () => Navigator.of(c).push(MaterialPageRoute(builder: (_) => const ChatsPage(archived: true))),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(4, 2, 4, 8),
+                child: Row(children: [
+                  Icon(Icons.archive_outlined, size: 22, color: VC.sub),
+                  const SizedBox(width: 14),
+                  Text(tx('Archived'), style: const TextStyle(fontWeight: FontWeight.w600)),
+                ]),
+              ),
+            ),
           Padding(
             padding: const EdgeInsets.only(bottom: 6),
             child: ChatFilterBar(
@@ -702,7 +800,7 @@ class _ChatsPageState extends State<ChatsPage> {
           return [...l.where(_fav), ...l.where((m) => !_fav(m))];
         },
         item: (c, m, reload) => GestureDetector(
-          onLongPress: () => _toggleFav(m),
+          onLongPress: () => _chatMenu(c, m, reload),
           child: _row(
             lead: _Avatar(m['name'].toString(), group: m['group'] == true, jid: m['jid']?.toString()),
             title: '${_fav(m) ? '★ ' : ''}${m['name']}',
@@ -2760,6 +2858,30 @@ void _openStatus(BuildContext c, Map st) {
   }
 }
 
+/// Reply to a status, like WhatsApp: a small box to type, then it goes to that contact.
+Future<void> _replyStatus(BuildContext c, String jid, String id) async {
+  final ctrl = TextEditingController();
+  final text = await showDialog<String>(
+    context: c,
+    builder: (d) => AlertDialog(
+      title: Text(tx('Reply to status')),
+      content: TextField(controller: ctrl, autofocus: true, minLines: 1, maxLines: 4, maxLength: 1000, decoration: InputDecoration(hintText: tx('Type a reply…'))),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(d), child: Text(tr('cancel'))),
+        FilledButton(style: FilledButton.styleFrom(backgroundColor: VC.green), onPressed: () => Navigator.pop(d, ctrl.text.trim()), child: Text(tr('send'))),
+      ],
+    ),
+  );
+  ctrl.dispose();
+  if (text == null || text.isEmpty) return;
+  try {
+    await BotApi.I.replyStatus(jid, id, text);
+    if (c.mounted) _toast(c, tx('Reply sent'));
+  } catch (e) {
+    if (c.mounted) _toast(c, _err(e));
+  }
+}
+
 /// All of one contact's statuses, newest first. Tap one to open it.
 void _showContactStatuses(BuildContext c, String name, List<Map> items) => showModalBottomSheet<void>(
       context: c,
@@ -2784,6 +2906,13 @@ void _showContactStatuses(BuildContext c, String name, List<Map> items) => showM
                     lead: IconBubble(_kindIcon[(st['kind'] ?? 'text').toString()] ?? Icons.notes_rounded, size: 40),
                     title: (st['text'] ?? '').toString().isNotEmpty ? st['text'].toString() : tr('k_${(st['kind'] ?? 'text')}'),
                     trail: _ago(c, ((st['at'] as num?) ?? 0).toInt()),
+                    trailing: (st['jid'] ?? '').toString().isNotEmpty && st['id'] != null
+                        ? IconButton(
+                            tooltip: tx('Reply'),
+                            icon: Icon(Icons.reply_rounded, color: VC.green),
+                            onPressed: () => _replyStatus(c, st['jid'].toString(), st['id'].toString()),
+                          )
+                        : null,
                     onTap: () {
                       Navigator.pop(sheet);
                       _openStatus(c, st);
@@ -3010,6 +3139,7 @@ class _ProfileSheet extends StatefulWidget {
 
 class _ProfileSheetState extends State<_ProfileSheet> {
   Map<String, dynamic>? _p;
+  List<Map> _statuses = []; // this contact's live statuses (for the green ring, like WhatsApp)
   bool _busy = false;
 
   @override
@@ -3018,6 +3148,16 @@ class _ProfileSheetState extends State<_ProfileSheet> {
     BotApi.I.profile(widget.jid).then((p) {
       if (mounted) setState(() => _p = p);
     }).catchError((_) {});
+    _loadStatuses();
+  }
+
+  Future<void> _loadStatuses() async {
+    try {
+      final all = (((await BotApi.I.api('/api/statuses'))['statuses'] as List?) ?? const []).cast<Map>();
+      final mine = all.where((m) => (m['jid'] ?? '').toString() == widget.jid).toList()
+        ..sort((a, b) => (((b['at'] as num?) ?? 0).toInt()).compareTo(((a['at'] as num?) ?? 0).toInt()));
+      if (mounted) setState(() => _statuses = mine);
+    } catch (_) {}
   }
 
   String _num() {
@@ -3066,6 +3206,15 @@ class _ProfileSheetState extends State<_ProfileSheet> {
     }
   }
 
+  /// Opens this contact's statuses (with reply), like tapping their status ring in WhatsApp.
+  void _viewStatus() {
+    if (_statuses.isEmpty) {
+      _toast(context, tx('No status from this contact.'));
+      return;
+    }
+    _showContactStatuses(context, widget.name, _statuses);
+  }
+
   @override
   Widget build(BuildContext context) {
     final about = (_p?['about'] ?? '').toString();
@@ -3078,7 +3227,10 @@ class _ProfileSheetState extends State<_ProfileSheet> {
           Container(width: 40, height: 4, decoration: BoxDecoration(color: VC.line, borderRadius: BorderRadius.circular(2))),
           const SizedBox(height: 16),
           GestureDetector(
-            onTap: () => showDialog(
+            // tap the ring to watch the status (like WhatsApp); with no status, tap opens the full photo
+            onTap: _statuses.isNotEmpty
+                ? _viewStatus
+                : () => showDialog(
               context: context,
               builder: (d) => Dialog(
                 backgroundColor: Colors.black,
@@ -3103,7 +3255,10 @@ class _ProfileSheetState extends State<_ProfileSheet> {
               ),
             ),
             child: Stack(clipBehavior: Clip.none, children: [
-              ClipOval(
+              Container(
+                padding: const EdgeInsets.all(3),
+                decoration: _statuses.isNotEmpty ? BoxDecoration(shape: BoxShape.circle, border: Border.all(color: VC.green, width: 3)) : null,
+                child: ClipOval(
                 child: Image.network(
                   BotApi.I.photoUrl(widget.jid),
                   headers: BotApi.I.headers,
@@ -3117,6 +3272,7 @@ class _ProfileSheetState extends State<_ProfileSheet> {
                     alignment: Alignment.center,
                     child: Text(widget.name.characters.first.toUpperCase(), style: const TextStyle(color: Colors.white, fontSize: 44, fontWeight: FontWeight.w700)),
                   ),
+                ),
                 ),
               ),
               Positioned(
@@ -3156,7 +3312,19 @@ class _ProfileSheetState extends State<_ProfileSheet> {
             const SizedBox(height: 8),
             Text('${tr('lastSeen')} ${_time(context, lastSeen)}', style: TextStyle(color: VC.sub, fontSize: 12.5)),
           ],
-          const SizedBox(height: 18),
+          if (_statuses.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            SizedBox(
+              width: double.infinity,
+              height: 48,
+              child: OutlinedButton.icon(
+                onPressed: _busy ? null : _viewStatus,
+                icon: const Icon(Icons.donut_large_rounded),
+                label: Text(tx('View status')),
+              ),
+            ),
+          ],
+          const SizedBox(height: 10),
           SizedBox(
             width: double.infinity,
             height: 50,
