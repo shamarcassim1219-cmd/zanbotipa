@@ -10,6 +10,9 @@ String termsLinkText() => switch (Lang.I.code) {
       _ => 'Read the Terms & Conditions',
     };
 
+/// The page's own title, in the app language (the Settings row).
+String termsTitle() => _terms().$1;
+
 /// (title, intro, [(heading, text)]) in the app language. Tamil falls back to English.
 (String, String, List<(String, String)>) _terms() {
   switch (Lang.I.code) {

@@ -203,6 +203,12 @@ class BotApi {
   static Map<String, dynamic> platformCache = const {};
   Future<Map<String, dynamic>> platforms() async =>
       platformCache = ((await _call('/api/platforms'))['platforms'] as Map).cast<String, dynamic>();
+  // ---- the Contact page: links set by the admin ----
+  static List<Map<String, dynamic>> linkCache = const [];
+  Future<List<Map<String, dynamic>>> links() async =>
+      linkCache = [for (final l in ((await _call('/api/links'))['links'] as List?) ?? const []) (l as Map).cast<String, dynamic>()];
+  /// The pairing code stops working, so another number can be typed. The server refuses when the number is linked already.
+  Future<void> cancelPair() => api('/api/pair/cancel', body: const {});
   String platformLogoUrl(String key, num v) => '${Config.botServer}/api/platforms/logo?k=$key&v=$v';
   /// Any bot route (tools pages).
   Future<Map<String, dynamic>> api(String path, {Map<String, dynamic>? body, Map<String, String> query = const {}}) =>
@@ -231,7 +237,7 @@ class BotApi {
       r = await (body == null
               ? http.get(u, headers: _headers)
               : http.post(u, headers: _headers, body: jsonEncode({'device': _device, 'did': _device, ...body})))
-          .timeout(Duration(seconds: path == '/api/pair' || path.startsWith('/api/tgu/') ? 70 : path == '/api/logout' ? 60 : path == '/api/dl' ? 200 : path == '/api/dl/info' ? 90 : path == '/api/dl/stream' ? 110 : path == '/api/dl/link' ? 45 : path == '/api/soundsticker' ? 150 : path == '/api/videocall' ? 240 : path == '/api/chatvideo' ? 240 : path == '/api/voice/try' ? 60 : 30));
+          .timeout(Duration(seconds: path == '/api/pair' || path.startsWith('/api/tgu/') ? 70 : path == '/api/logout' ? 60 : path == '/api/dl' ? 200 : path == '/api/dl/info' ? 90 : path == '/api/dl/stream' ? 110 : path == '/api/dl/link' ? 45 : path == '/api/soundsticker' ? 150 : path == '/api/videocall' ? 240 : path == '/api/chatvideo' ? 240 : path == '/api/voice/try' || path == '/api/zen/send' ? 60 : 30));
     } catch (e) {
       // A VPN that switches on, off or to another server cuts open lines: asking (not sending) once more is safe.
       if (body == null && !again && e is! TimeoutException) {
