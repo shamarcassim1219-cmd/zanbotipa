@@ -145,6 +145,13 @@ jobs:
           name: zanebot-ipa-${{ matrix.mac }}
           path: out/Zanebot-*.ipa
 
+      - name: Hand over the test .ipa   # for the owner to try: no release
+        if: github.ref == 'refs/heads/preview'
+        run: |
+          mkdir /tmp/t && cp out/Zanebot-*.ipa /tmp/t/ && cd /tmp/t && git init -q -b test-ipa-${{ matrix.mac }} && git add -A
+          git -c user.name=build -c user.email=build@users.noreply.github.com commit -qm "test ${{ github.sha }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" test-ipa-${{ matrix.mac }}
+
       - name: Publish
         if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
