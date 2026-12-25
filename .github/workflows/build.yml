@@ -66,6 +66,7 @@ jobs:
           echo "$OUT"; PID=${OUT##*: }
           sleep 40
           xcrun simctl io "$ID" screenshot /tmp/shot/open.png
+          sleep 60; xcrun simctl io "$ID" screenshot /tmp/shot/later.png   # past the opening page by now
           if kill -0 "$PID" 2>/dev/null; then echo "OPENS-OK" | tee /tmp/shot/result.txt; else
             echo "CLOSED-BY-ITSELF" | tee /tmp/shot/result.txt
             sleep 10; for f in ~/Library/Logs/DiagnosticReports/Runner*.ips; do [ -f "$f" ] && head -c 60000 "$f" > /tmp/shot/crash.txt; done
