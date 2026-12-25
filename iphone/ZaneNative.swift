@@ -540,7 +540,7 @@ final class ZaneNotices: NSObject, UNUserNotificationCenterDelegate {
         for item in items {
           guard let id = (item["id"] as? NSNumber)?.int64Value, id > last else { continue }
           newest = max(newest, id)
-          Self.show(id: "zane-\(id)", title: item["title"] as? String ?? "Zanebot", text: item["body"] as? String ?? "", open: item["open"] as? String ?? "")
+          Self.show(id: "zane-\(id)", title: item["title"] as? String ?? "Zanora", text: item["body"] as? String ?? "", open: item["open"] as? String ?? "")
         }
         if newest > last { UserDefaults.standard.set(NSNumber(value: newest), forKey: Self.lastKey) }
         then(true)

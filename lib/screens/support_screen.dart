@@ -12,7 +12,7 @@ import '../core/config.dart';
 import '../core/lang.dart';
 import '../core/theme.dart';
 import 'settings_screen.dart' show SupportUnread;
-import 'zen_chat.dart' show ZenTick;
+import 'tick.dart';
 
 const _subjects = ['Bot not working', 'Payment or plan', 'Video download', 'App problem', 'Other'];
 
@@ -191,7 +191,7 @@ class _MyMessagesScreenState extends State<MyMessagesScreen> {
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(tr('subj_${t['subject']}'), style: const TextStyle(fontWeight: FontWeight.w700)),
                   if (last != null)
-                    Text('${last['from'] == 'admin' ? 'Local Team' : tr('you')}: ${last['text']}',
+                    Text('${last['from'] == 'admin' ? 'Shamzzz team' : tr('you')}: ${last['text']}',
                         maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: VC.sub)),
                 ]),
               ),
@@ -333,7 +333,7 @@ class _ThreadScreenState extends State<ThreadScreen> {
           value: SystemUiOverlayStyle.light.copyWith(statusBarColor: Colors.transparent), // white signs on the green top
           child: Scaffold(
           body: Column(children: [
-            _head(live, report ? tr('subj_${_t!['subject']}') : live ? 'Local Team' : 'Zanebot Help', live && !report ? tx('In this chat with you') : report ? 'Local Team' : tx('AI assistant')),
+            _head(live, report ? tr('subj_${_t!['subject']}') : live ? 'Shamzzz team' : 'Zanora Help', live && !report ? tx('In this chat with you') : report ? 'Shamzzz team' : tx('AI assistant')),
             if (queue != null) _place(((queue['n'] as num?) ?? 1).toInt(), queue['here'] == true),
             Expanded(
               child: msgs.isEmpty
@@ -378,7 +378,7 @@ class _ThreadScreenState extends State<ThreadScreen> {
         width: double.infinity,
         padding: EdgeInsets.fromLTRB(4, MediaQuery.paddingOf(context).top + 8, 16, 14),
         decoration: const BoxDecoration(
-          gradient: LinearGradient(colors: [Color(0xFF1FA67A), Color(0xFF0E5B46)], begin: Alignment.topLeft, end: Alignment.bottomRight),
+          gradient: LinearGradient(colors: [Color(0xFF5B7FE8), Color(0xFF2B3F8F)], begin: Alignment.topLeft, end: Alignment.bottomRight),
           borderRadius: BorderRadius.vertical(bottom: Radius.circular(26)),
         ),
         child: Row(children: [
@@ -447,7 +447,7 @@ class _ThreadScreenState extends State<ThreadScreen> {
         const SizedBox(height: 24),
         if (widget.helpMode) ...[
           Row(children: [
-            _topic(Icons.smart_toy_rounded, const Color(0xFF1B7F5A), tx('My bot'), 'I need help with my bot'),
+            _topic(Icons.smart_toy_rounded, const Color(0xFF17171B), tx('My bot'), 'I need help with my bot'),
             const SizedBox(width: 12),
             _topic(Icons.payments_rounded, const Color(0xFFC98A1B), tx('Payments'), 'I need help with a payment'),
           ]),
@@ -547,7 +547,7 @@ class _ThreadScreenState extends State<ThreadScreen> {
   Widget _face(bool ai) => Stack(clipBehavior: Clip.none, children: [
         CircleAvatar(
           radius: 15,
-          backgroundColor: ai ? const Color(0xFF1B7F5A) : const Color(0xFF4A63C9),
+          backgroundColor: ai ? const Color(0xFF17171B) : const Color(0xFF4A63C9),
           child: Icon(ai ? Icons.smart_toy_rounded : Icons.person_rounded, size: 18, color: Colors.white),
         ),
         const Positioned(right: -4, bottom: -3, child: ZenTick(size: 14)),

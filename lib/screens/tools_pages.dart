@@ -19,9 +19,11 @@ import 'package:video_player/video_player.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../core/icon_grid.dart';
+import '../core/nav.dart';
+import '../core/pill_nav.dart';
 import '../core/account_api.dart';
 import '../core/bot_api.dart';
-import '../core/nav.dart';
 import '../core/downloads.dart';
 import '../core/flow.dart';
 import '../core/lang.dart';
@@ -236,7 +238,7 @@ class _Avatar extends StatelessWidget {
   final double size;
   final String? jid;
   const _Avatar(this.name, {this.group = false, this.size = 42, this.jid});
-  static const _colors = [Color(0xFF1B7F5A), Color(0xFF0A84FF), Color(0xFFE08A00), Color(0xFF5E5CE6), Color(0xFFFF375F), Color(0xFF30B0C7)];
+  static const _colors = [Color(0xFF2C8C9E), Color(0xFF0A84FF), Color(0xFFE08A00), Color(0xFF5E5CE6), Color(0xFFFF375F), Color(0xFF30B0C7)];
 
   Widget _letter() {
     final n = name.trim();
@@ -348,7 +350,7 @@ class _StoryRing extends StatelessWidget {
             padding: EdgeInsets.all(pad),
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              border: Border.all(color: _StorySeen.of(jid) >= at ? (VC.dark ? const Color(0xFF6B7C85) : const Color(0xFFB6BEC3)) : const Color(0xFF25D366), width: width),
+              border: Border.all(color: _StorySeen.of(jid) >= at ? VC.chevron : VC.green, width: width),
             ),
             child: child,
           ),
@@ -540,12 +542,7 @@ class _ListPageState extends State<_ListPage> {
     }
   }
 
-  @override
-  Widget build(BuildContext context) => LangBuilder(
-        builder: (context) => Scaffold(
-          appBar: widget.embedded || (widget.head != null && _items != null) ? null : AppBar(title: Text(widget.title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 19))),
-          body: _error != null && _items == null
-              ? Center(
+  Widget _bad(BuildContext context) => Center(
                   child: Padding(
                     padding: const EdgeInsets.all(28),
                     child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -559,7 +556,21 @@ class _ListPageState extends State<_ListPage> {
                           : OutlinedButton(onPressed: _reload, child: Text(tr('retry'))),
                     ]),
                   ),
-                )
+                );
+
+  @override
+  Widget build(BuildContext context) => LangBuilder(
+        builder: (context) => Scaffold(
+          backgroundColor: Colors.transparent,
+          appBar: widget.embedded || (widget.head != null && _items != null) ? null : AppBar(title: Text(widget.title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 19))),
+          body: widget.embedded && widget.head != null && _items == null
+              // the name with the arrow stays on top while the chats load, and when they cannot
+              ? CustomScrollView(slivers: [
+                  widget.head!(context),
+                  SliverFillRemaining(hasScrollBody: false, child: Padding(padding: EdgeInsets.only(bottom: PillNav.space(context)), child: _error == null ? Center(child: CircularProgressIndicator(color: VC.green)) : _bad(context))),
+                ])
+              : _error != null && _items == null
+              ? _bad(context)
               : _items == null
                   ? Center(child: CircularProgressIndicator(color: VC.green))
                   : RefreshIndicator(
@@ -587,14 +598,11 @@ class _ListPageState extends State<_ListPage> {
                               )
                             else
                               SliverPadding(
-                                padding: const EdgeInsets.fromLTRB(14, 0, 14, 24),
-                                sliver: DecoratedSliver(
-                                  decoration: BoxDecoration(color: VC.card, borderRadius: BorderRadius.circular(16)),
-                                  sliver: SliverList.separated(
-                                    itemCount: shown.length,
-                                    separatorBuilder: (_, __) => Divider(height: 1, indent: 66, color: VC.rowLine),
-                                    itemBuilder: (context, i) => widget.item(context, shown[i], _reload),
-                                  ),
+                                padding: EdgeInsets.fromLTRB(10, 0, 10, widget.embedded ? PillNav.space(context) + 14 : 24),
+                                sliver: SliverList.separated(
+                                  itemCount: shown.length,
+                                  separatorBuilder: (_, __) => Divider(height: .6, thickness: .6, indent: 76, color: VC.rowLine),
+                                  itemBuilder: (context, i) => widget.item(context, shown[i], _reload),
                                 ),
                               ),
                           ],
@@ -616,25 +624,23 @@ Widget _row({required Widget lead, required String title, String sub = '', Color
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600)),
+              Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
               if (sub.isNotEmpty) ...[
                 const SizedBox(height: 2),
                 Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   if (subLead != null) Padding(padding: const EdgeInsets.only(right: 3), child: subLead),
-                  Expanded(child: Text(sub, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: subColor ?? VC.sub))),
+                  Expanded(child: Text(sub, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, color: subColor ?? VC.sub))),
                 ]),
               ],
             ]),
           ),
           const SizedBox(width: 8),
           Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            if (trail.isNotEmpty) Text(trail, style: TextStyle(fontSize: 11.5, color: badge > 0 ? VC.green : VC.sub)),
+            if (trail.isNotEmpty) Text(trail, style: TextStyle(fontSize: 13.5, color: badge > 0 ? VC.green : VC.sub)),
             if (badge > 0)
               Container(
                 margin: const EdgeInsets.only(top: 4),
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                decoration: BoxDecoration(color: VC.green, borderRadius: BorderRadius.circular(10)),
-                child: Text('$badge', style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
+                child: CountDot(badge, size: 21),
               ),
             if (trailing != null) trailing,
           ]),
@@ -645,7 +651,8 @@ Widget _row({required Widget lead, required String title, String sub = '', Color
 /// The ticks of one of our own messages: one = sent, two = delivered, two blue = read.
 Widget _ticks(Object? st, Color grey, {double size = 15}) {
   final n = (st as num?) ?? 0;
-  return Icon(n >= 3 ? Icons.done_all_rounded : Icons.done_rounded, size: size, color: n >= 4 ? const Color(0xFF53BDEB) : grey);
+  if (n < 0) return Icon(Icons.error_outline_rounded, size: size, color: VC.red); // not sent: a tap tries again
+  return Icon(n == 0 ? Icons.schedule_rounded : n >= 3 ? Icons.done_all_rounded : Icons.done_rounded, size: size, color: n >= 4 ? const Color(0xFF53BDEB) : grey);
 }
 
 /// Copies [text]. Used by every list where a message can be held.
@@ -669,20 +676,23 @@ const _kindIcon = {
 bool _proIn(Map s, Map plan) =>
     s['pro'] is bool ? s['pro'] as bool : (plan['active'] == true && plan['tier'] != null);
 
-// ======================= Tools hub =======================
-class ToolsPage extends StatefulWidget {
-  const ToolsPage({super.key});
+// ======================= The tools on Home =======================
+/// The tools of one app as icons. [part]: 'wa' = WhatsApp, 'pv' = Private. [lead] stands in front of them.
+class ToolsGrid extends StatefulWidget {
+  final String part;
+  final List<ToolIcon> lead;
+  const ToolsGrid({super.key, required this.part, this.lead = const []});
   @override
-  State<ToolsPage> createState() => _ToolsPageState();
+  State<ToolsGrid> createState() => _ToolsGridState();
 }
 
-class _ToolsPageState extends State<ToolsPage> {
-  Set<String> _off = {'voice'}; // not shown until the server says it is on
-  Set<String> _free = {}; // tools the Local Team freed for this number specifically, Pro or not
+class _ToolsGridState extends State<ToolsGrid> {
+  static Set<String> _off = {'voice'}; // not shown until the server says it is on
+  static Set<String> _free = {}; // tools the Local Team freed for this number specifically, Pro or not
   // Which tool keys need Pro right now, for every user — set by the Local Team admin (Bot tools page),
   // not hardcoded here. Starts at "everything except Reports" (the old default) until the real,
   // server-set list loads, so a slow/failed network call never silently unlocks everything.
-  Set<String> _proTools = {'chats', 'locked', 'blocked', 'meme', 'soundsticker', 'replies', 'schedule', 'callrem', 'calls', 'statuses', 'lastseen', 'callrec', 'numcheck', 'spy', 'stego', 'boom', 'prank', 'password', 'bulk', 'vcall', 'voice'};
+  static Set<String> _proTools = {'chats', 'locked', 'blocked', 'meme', 'soundsticker', 'replies', 'schedule', 'callrem', 'calls', 'statuses', 'lastseen', 'callrec', 'numcheck', 'spy', 'stego', 'boom', 'prank', 'password', 'bulk', 'vcall', 'voice'};
   // Pro belongs to the WhatsApp number only (not the email account). Starts from the last known answer so a
   // slow/failed network call never flashes the wrong state.
   bool _isPro = BotApi.I.proCached;
@@ -694,7 +704,9 @@ class _ToolsPageState extends State<ToolsPage> {
     super.initState();
     _loadOff();
     // Pro taken away (or given) in Shamar while this page is open: the locks follow by themselves
-    _t = Timer.periodic(const Duration(seconds: 20), (_) => _loadOff());
+    _t = Timer.periodic(const Duration(seconds: 20), (_) {
+      if (activeTab.value == 'home' && (ModalRoute.of(context)?.isCurrent ?? true)) _loadOff();
+    });
   }
 
   Timer? _t;
@@ -745,111 +757,44 @@ class _ToolsPageState extends State<ToolsPage> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    // Pro-or-free per tool key is set by the Local Team admin (Bot tools), not hardcoded here —
-    // see _proTools below.
-    final groups = <(String, List<(String, IconData, Color, String, Widget)>)>[
-      (tx('Spy tools'), [
-        ('spy', Icons.enhanced_encryption_rounded, const Color(0xFF3B4A6B), tx('Secret message'), const SecretPage()),
-        ('stego', Icons.image_search_rounded, const Color(0xFF5E5CE6), tx('Hidden message in photo'), const StegoPage()),
-        ('boom', Icons.timer_rounded, const Color(0xFFE5484D), tx('Self-destruct message'), const BoomPage()),
-        ('prank', Icons.terminal_rounded, const Color(0xFF1E7A45), tx('Hacker prank'), const PrankPage()),
-        ('password', Icons.key_rounded, const Color(0xFF2D7DD2), tx('Password toolkit'), const PasswordPage()),
-      ]),
-      (tx('Chats and messages'), [
-        ('chatvideo', Icons.movie_filter_rounded, const Color(0xFFFF2D55), tx('Chat to video'), const ChatVideoPage()),
-        ('chats', Icons.chat_rounded, const Color(0xFF1B7F5A), tr('tChats'), const ChatsPage()),
-        ('bulk', Icons.campaign_rounded, const Color(0xFF0E8A66), tx('Bulk message'), const BulkPage()),
-        ('schedule', Icons.schedule_send_rounded, const Color(0xFFFF9500), tr('schedules'), const RepliesPage(part: 'schedule')),
-        ('replies', Icons.do_not_disturb_on_rounded, const Color(0xFF34C759), tr('busyReplies'), const RepliesPage()),
-        ('locked', Icons.lock_rounded, const Color(0xFF5E5CE6), tr('tLocked'), const ChatsPage(locked: true)),
-        ('chats', Icons.delete_sweep_rounded, const Color(0xFFFF375F), tr('tDeleted'), const DeletedPage()),
-        ('chats', Icons.auto_delete_rounded, const Color(0xFFBF5AF2), tx('Deleted for me'), const DeletedForMePage()),
-        ('chats', Icons.visibility_rounded, const Color(0xFFE08A00), tr('tViewOnce'), const ViewOncePage()),
-      ]),
-      (tx('Activity'), [
-        ('statuses', Icons.donut_large_rounded, const Color(0xFF30B0C7), tr('tStatuses'), const StatusesPage()),
-        ('statuses', Icons.auto_delete_outlined, const Color(0xFFFF6B5E), tx('Deleted statuses'), const DeletedStatusesPage()),
-        ('calls', Icons.call_rounded, const Color(0xFF0A84FF), tr('tCalls'), const CallsPage()),
-        ('lastseen', Icons.access_time_rounded, const Color(0xFF00A884), tr('tLastSeen'), const LastSeenPage()),
-        ('blocked', Icons.block_rounded, const Color(0xFF8E8E93), tr('tBlocked'), const BlockedPage()),
-        ('report', Icons.insights_rounded, const Color(0xFFAF52DE), tr('tReport'), const ReportPage()),
-        ('numcheck', Icons.travel_explore_rounded, const Color(0xFF007AFF), tr('tNumCheck'), const NumberCheckerScreen()),
-      ]),
-      (tx('Sound'), [
-        if (!_off.contains('voice')) ('voice', Icons.record_voice_over_rounded, const Color(0xFF5E5CE6), tx('Voice changer'), const VoicePage()),
-        // iOS gives no app the sound of a call, so this tool cannot exist on an iPhone
-        if (!isIos) ('callrec', Icons.mic_rounded, const Color(0xFFFF453A), tr('tCallRec'), const CallRecorderScreen()),
-        ('vcall', Icons.video_call_rounded, const Color(0xFF00A884), tx('Video call'), const VideoCallPage()),
-        ('soundsticker', Icons.volume_up_rounded, const Color(0xFFFF2D55), tx('Sound sticker'), const SoundStickerPage()),
-      ]),
-    ];
-    const fresh = {'chatvideo', 'voice', 'vcall', 'spy', 'stego', 'boom', 'prank', 'password', 'bulk'};
-    final showNew = DateTime.now().isBefore(DateTime(2027, 1, 1));
-    return LangBuilder(
-      builder: (context) => Scaffold(
-        appBar: AppBar(title: Text(tr('tools'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 19))),
-        body: ListView(padding: const EdgeInsets.fromLTRB(14, 4, 14, 24), children: [
-          for (final g in groups) ...[
-            SectionLabel(g.$1),
-            GridView.count(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              padding: EdgeInsets.zero,
-              crossAxisCount: 3,
-              mainAxisSpacing: 10,
-              crossAxisSpacing: 10,
-              childAspectRatio: 0.9,
-              children: [for (final t in g.$2) _tile(t, isNew: showNew && fresh.contains(t.$1))],
-            ),
-            const SizedBox(height: 18),
-          ],
-        ]),
-      ),
-    );
-  }
-
-  Widget _tile((String, IconData, Color, String, Widget) t, {required bool isNew}) {
-    final pro = _proTools.contains(t.$1);
-    final locked = _locked(t.$1, pro);
-    return Material(
-      color: VC.card,
-      borderRadius: BorderRadius.circular(16),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: () => _open(t.$1, t.$5, pro: pro),
-        child: Opacity(
-          opacity: _off.contains(t.$1) ? 0.4 : locked ? 0.55 : 1,
-          child: Stack(fit: StackFit.expand, children: [
-            Padding(
-              padding: const EdgeInsets.all(8),
-              child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                Container(
-                  width: 42,
-                  height: 42,
-                  decoration: BoxDecoration(color: t.$3, borderRadius: BorderRadius.circular(12)),
-                  child: Icon(t.$2, color: Colors.white, size: 22),
-                ),
-                const SizedBox(height: 8),
-                Text(t.$4, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, height: 1.2, fontWeight: FontWeight.w600)),
-              ]),
-            ),
-            if (isNew) const Positioned(top: 5, left: 5, child: NewLabel()),
-            if (locked)
-              Positioned(
-                top: 5,
-                right: 5,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-                  decoration: BoxDecoration(color: VC.green, borderRadius: BorderRadius.circular(6)),
-                  child: const Icon(Icons.lock_rounded, color: Colors.white, size: 12),
-                ),
-              ),
-          ]),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => LangBuilder(builder: (context) {
+        // Pro or free is set for each key in Shamar (Bot tools), never here: see _proTools
+        final tools = widget.part == 'pv'
+            ? <(String, IconData, Color, String, Widget)>[
+                ('spy', Icons.enhanced_encryption_rounded, const Color(0xFF5B6378), tx('Secret'), const SecretPage()),
+                ('stego', Icons.image_search_rounded, const Color(0xFF5E5CE6), tx('Hidden photo'), const StegoPage()),
+                ('boom', Icons.local_fire_department_rounded, const Color(0xFFF0504F), tx('Boom'), const BoomPage()),
+                ('password', Icons.key_rounded, const Color(0xFFF59B23), tx('Password'), const PasswordPage()),
+                ('prank', Icons.terminal_rounded, const Color(0xFF111114), tx('Prank'), const PrankPage()),
+              ]
+            : <(String, IconData, Color, String, Widget)>[
+                ('chats', Icons.delete_rounded, const Color(0xFFF0504F), tx('Deleted'), const DeletedPage()),
+                ('chats', Icons.visibility_rounded, const Color(0xFF1F95E8), tr('tViewOnce'), const ViewOncePage()),
+                ('statuses', Icons.donut_large_rounded, const Color(0xFF2BA99A), tr('tStatuses'), const StatusesPage()),
+                ('schedule', Icons.schedule_send_rounded, const Color(0xFFF59B23), tx('Schedule'), const RepliesPage(part: 'schedule')),
+                ('bulk', Icons.campaign_rounded, const Color(0xFF4D7FF0), tx('Bulk'), const BulkPage()),
+                ('chatvideo', Icons.movie_filter_rounded, const Color(0xFFE83E74), tx('Chat video'), const ChatVideoPage()),
+                ('locked', Icons.lock_rounded, const Color(0xFF7C5FE6), tx('Lock chats'), const ChatsPage(locked: true)),
+                ('calls', Icons.call_rounded, const Color(0xFF22B84A), tr('tCalls'), const CallsPage()),
+                ('replies', Icons.do_not_disturb_on_rounded, const Color(0xFF5E5CE6), tx('Busy mode'), const RepliesPage()),
+                ('statuses', Icons.auto_delete_outlined, const Color(0xFFFF6B5E), tx('Deleted statuses'), const DeletedStatusesPage()),
+                ('chats', Icons.auto_delete_rounded, const Color(0xFFBF5AF2), tx('Deleted for me'), const DeletedForMePage()),
+                ('lastseen', Icons.access_time_rounded, const Color(0xFF7C808C), tr('tLastSeen'), const LastSeenPage()),
+                ('report', Icons.insights_rounded, const Color(0xFFAF52DE), tr('tReport'), const ReportPage()),
+                ('blocked', Icons.block_rounded, const Color(0xFF8E8E93), tr('tBlocked'), const BlockedPage()),
+                ('numcheck', Icons.travel_explore_rounded, const Color(0xFF007AFF), tr('tNumCheck'), const NumberCheckerScreen()),
+                ('vcall', Icons.video_call_rounded, const Color(0xFF22B84A), tx('Video call'), const VideoCallPage()),
+                if (!_off.contains('voice')) ('voice', Icons.record_voice_over_rounded, const Color(0xFF5E5CE6), tx('Voice changer'), const VoicePage()),
+                // iOS gives no app the sound of a call, so this tool cannot exist on an iPhone
+                if (!isIos) ('callrec', Icons.mic_rounded, const Color(0xFFFF453A), tr('tCallRec'), const CallRecorderScreen()),
+                ('soundsticker', Icons.volume_up_rounded, const Color(0xFFFF2D55), tx('Sound sticker'), const SoundStickerPage()),
+              ];
+        return IconGrid([
+          ...widget.lead,
+          for (final t in tools)
+            ToolIcon(t.$4, t.$2, t.$3, () => _open(t.$1, t.$5, pro: _proTools.contains(t.$1)), locked: _locked(t.$1, _proTools.contains(t.$1)), off: _off.contains(t.$1)),
+        ]);
+      });
 }
 
 /// Wraps a Pro tool page: asks the server for the live plan + admin Pro list before showing it.
@@ -991,8 +936,28 @@ Future<bool> _leaveGroup(BuildContext c, String jid, String name) async {
 class ChatsPage extends StatefulWidget {
   final bool locked;
   final bool archived; // the Archived folder
-  final bool embedded; // used as a tab inside the WhatsApp bot page
-  const ChatsPage({super.key, this.locked = false, this.archived = false, this.embedded = false});
+  final bool embedded; // it is the Chats tab itself
+  final Widget? title; // the name with the arrow on the Chats tab
+  const ChatsPage({super.key, this.locked = false, this.archived = false, this.embedded = false, this.title});
+
+  /// Unread messages of all chats, for the numbers on Home and in the menu.
+  static final unread = ValueNotifier<int>(0);
+  static Future<void> count() async {
+    if (!BotApi.I.linked) {
+      unread.value = 0;
+      return;
+    }
+    try {
+      _tell(await _Again.list('/api/chats', 'chats', const {'locked': '0', 'archived': '0'}));
+    } catch (_) {}
+  }
+
+  /// The chats as they are now, for a page where one is picked.
+  static Future<List<Map>> list() => _Again.list('/api/chats', 'chats', const {'locked': '0', 'archived': '0'});
+  static List<Map>? get lastList => _Again.last('/api/chats', const {'locked': '0', 'archived': '0'});
+  static Widget face(Map m, double size) => _Avatar(m['name'].toString(), size: size, group: m['group'] == true, jid: m['jid']?.toString());
+
+  static void _tell(List<Map> l) => unread.value = l.fold(0, (a, m) => a + ((m['unread'] as num?) ?? 0).toInt());
   @override
   State<ChatsPage> createState() => _ChatsPageState();
 }
@@ -1055,7 +1020,7 @@ class _ChatsPageState extends State<ChatsPage> {
         name: mine ? tx('My status') : g['name'].toString(),
         seen: [for (final x in items.reversed) !mine && at(x) <= got],
         face: (size) => _Avatar(g['name'].toString(), size: size, jid: g['jid']?.toString()),
-        onTap: () => mine ? _showContactStatuses(c, tx('My status'), items) : _playStories(c, g['jid'].toString(), g['name'].toString()),
+        onTap: () => mine ? _openStories(c, tx('My status'), items) : _playStories(c, g['jid'].toString(), g['name'].toString()),
       );
     }
 
@@ -1192,18 +1157,16 @@ class _ChatsPageState extends State<ChatsPage> {
             : (c) => SliverPersistentHeader(
                   pinned: true,
                   delegate: StatusHeader(
-                    top: widget.embedded ? 0 : MediaQuery.paddingOf(c).top,
+                    top: MediaQuery.paddingOf(c).top,
+                    big: widget.embedded,
                     back: !widget.embedded,
-                    color: Theme.of(c).scaffoldBackgroundColor.withAlpha(255),
+                    color: VC.bg,
                     text: VC.text,
                     ringOld: VC.dark ? const Color(0xFF6B7C85) : const Color(0xFFB6BEC3),
-                    title: Text(tr('tChats')),
+                    title: widget.title ?? Text(tr('tChats')),
                     actions: [
-                      IconButton(
-                        tooltip: tx('Search'),
-                        icon: Icon(Icons.search_rounded, color: VC.text, size: 25),
-                        onPressed: () => Navigator.of(c).push(smoothRoute(const ChatSearchPage())),
-                      ),
+                      GlassRound(Icons.search_rounded, tx('Search'), () => Navigator.of(c).push(smoothRoute(const ChatSearchPage()))),
+                      const SizedBox(width: 12),
                     ],
                     items: _strip(c),
                   ),
@@ -1214,7 +1177,7 @@ class _ChatsPageState extends State<ChatsPage> {
         follow: () {
           // only while this list is really on screen the server is asked to hold on, so "typing…" and new messages show at once
           final route = mounted ? ModalRoute.of(this.context) : null;
-          final onScreen = route != null && route.isCurrent && (!route.isFirst || activeTab.value == 'bots');
+          final onScreen = route != null && route.isCurrent && (!route.isFirst || activeTab.value == 'chats');
           return _Again.list('/api/chats', 'chats', _q, onScreen ? 8 : 0, onScreen);
         },
         top: (c, all) => [
@@ -1241,6 +1204,7 @@ class _ChatsPageState extends State<ChatsPage> {
           ),
         ],
         view: (all) {
+          if (!widget.archived && !widget.locked) scheduleMicrotask(() => ChatsPage._tell(all));
           final l = all.where((m) => switch (_f) {
                 1 => ((m['unread'] as num?) ?? 0) > 0,
                 2 => _fav(m),
@@ -1256,7 +1220,7 @@ class _ChatsPageState extends State<ChatsPage> {
             lead: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: _storyAtOf(m) > 0 ? () => _playStories(c, m['jid'].toString(), m['name'].toString()) : null,
-              child: _StoryRing(at: _storyAtOf(m), jid: m['jid'].toString(), child: _Avatar(m['name'].toString(), size: _storyAtOf(m) > 0 ? 34 : 42, group: m['group'] == true, jid: m['jid']?.toString())),
+              child: _StoryRing(at: _storyAtOf(m), jid: m['jid'].toString(), child: _Avatar(m['name'].toString(), size: _storyAtOf(m) > 0 ? 46 : 54, group: m['group'] == true, jid: m['jid']?.toString())),
             ),
             title: '${_fav(m) ? '★ ' : ''}${m['name']}',
             subLead: _typingOf(m).isEmpty && m['fromMe'] == true && (m['last'] ?? '').toString().isNotEmpty ? _ticks(m['st'], VC.sub) : null,
@@ -1589,6 +1553,97 @@ class _ChatPageState extends State<ChatPage> {
     super.dispose();
   }
 
+  // ---------- what was just sent ----------
+  // like in WhatsApp: it stands in the chat at once with a clock, and the next one can be written while it is still on its way
+  final List<Map> _out = [];
+  Future<void> _queue = Future.value();
+  int _outN = 0;
+  List<Map> get _all => _out.isEmpty ? _msgs : [..._msgs, ..._out];
+
+  /// The message that is answered; the banner closes the moment the answer goes.
+  Map? _takeReply() {
+    final m = _replyTo;
+    if (m != null && mounted) setState(() => _replyTo = null);
+    return m;
+  }
+
+  Map? _quoteOf(Map? m) {
+    if (m == null) return null;
+    final k = (m['kind'] ?? 'text').toString(), t = _msgText(m);
+    return {'id': m['id'], 'text': t.isEmpty ? (k == 'text' ? '' : tr('k_$k')) : t, if (k != 'text') 'k': k, 'mine': m['fromMe'] == true};
+  }
+
+  void _ship(Map m, Future<Map<String, dynamic>> Function() go) {
+    m
+      ..['id'] = 'out-${_outN++}'
+      ..['fromMe'] = true
+      ..['st'] = 0
+      ..['at'] = math.max(DateTime.now().millisecondsSinceEpoch, _all.isEmpty ? 0 : ((_all.last['at'] as num?) ?? 0).toInt() + 1)
+      ..['go'] = go;
+    setState(() => _out.add(m));
+    WidgetsBinding.instance.addPostFrameCallback((_) => _toBottom());
+    _push(m);
+  }
+
+  void _push(Map m) {
+    // one after the other, so that they arrive in the order they were written
+    _queue = _queue.then((_) async {
+      if (!mounted || !_out.contains(m)) return;
+      m['way'] = true;
+      try {
+        final r = await (m['go'] as Future<Map<String, dynamic>> Function())();
+        if (!mounted) return;
+        setState(() {
+          _out.remove(m);
+          _set(r);
+        });
+      } catch (e) {
+        if (!mounted || !_out.contains(m)) return;
+        setState(() {
+          m['st'] = -1;
+          m['way'] = false;
+        });
+        _toast(context, _err(e));
+      }
+    });
+  }
+
+  void _again(Map m) {
+    HapticFeedback.selectionClick();
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: VC.dialog,
+      showDragHandle: true,
+      builder: (c) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ListTile(leading: Icon(Icons.refresh_rounded, color: VC.green), title: Text(tx('Try again')), onTap: () {
+            Navigator.pop(c);
+            setState(() => m['st'] = 0);
+            _push(m);
+          }),
+          ListTile(leading: Icon(Icons.delete_outline_rounded, color: VC.red), title: Text(tx('Delete')), onTap: () {
+            Navigator.pop(c);
+            setState(() => _out.remove(m));
+          }),
+        ]),
+      ),
+    );
+  }
+
+  /// The chat asked by itself can bring our message before the answer to the sending does: then it is not shown twice.
+  void _arrived(List<Map> next) {
+    if (_out.isEmpty) return;
+    final had = {for (final m in _msgs) m['id']};
+    final fresh = [for (final m in next) if (m['fromMe'] == true && !had.contains(m['id'])) m];
+    _out.removeWhere((o) {
+      if (o['way'] != true) return false; // not sent yet
+      final i = fresh.indexWhere((m) => (m['kind'] ?? 'text') == (o['kind'] ?? 'text') && _msgText(m).trim() == _msgText(o).trim());
+      if (i < 0) return false;
+      fresh.removeAt(i);
+      return true;
+    });
+  }
+
   void _set(Map r) {
     final atEnd = !_scroll.hasClients || _scroll.position.pixels < 60;
     final next = ((r['msgs'] as List?) ?? []).cast<Map>();
@@ -1597,6 +1652,7 @@ class _ChatPageState extends State<ChatPage> {
     for (final m in next) {
       if (m['fromMe'] == true && (seen[m['id']] ?? 0) > ((m['st'] as num?) ?? 0)) m['st'] = seen[m['id']];
     }
+    _arrived(next);
     _msgs = next;
     _msgsTick.value++;
     _ChatKeep.put(widget.jid, r);
@@ -1609,14 +1665,23 @@ class _ChatPageState extends State<ChatPage> {
   }
 
   // a message found by the search can be far up: then the whole kept chat is loaded
-  String get _limit => widget.at.isEmpty ? '200' : '800';
+  bool _deep = false; // the whole kept chat was asked for
+  String get _limit => widget.at.isEmpty && !_deep ? '200' : '800';
   final _atKey = GlobalKey();
   String _atId = ''; // this one is marked for a moment
+  int _seenLow = 0; // the place (from the newest) of a message that is being built now
 
   /// Goes up page by page until the message is there (only what is on the screen is built).
   Future<void> _goTo(String id) async {
     if (id.isEmpty || !mounted) return;
-    if (!_msgs.any((m) => m['id']?.toString() == id)) return _toast(context, tx('This message is not here any more.'));
+    if (!_msgs.any((m) => m['id']?.toString() == id) && !_deep) {
+      _deep = true;
+      await _load();
+      if (!mounted) return;
+    }
+    final to = _all.length - 1 - _all.indexWhere((m) => m['id']?.toString() == id);
+    if (to >= _all.length) return _toast(context, tx('This message is not here any more.'));
+    HapticFeedback.selectionClick();
     setState(() => _atId = id);
     for (var i = 0; i < 400; i++) {
       await WidgetsBinding.instance.endOfFrame;
@@ -1626,8 +1691,11 @@ class _ChatPageState extends State<ChatPage> {
         await Scrollable.ensureVisible(c, alignment: 0.5, duration: const Duration(milliseconds: 200));
         break;
       }
-      if (!_scroll.hasClients || _scroll.position.pixels >= _scroll.position.maxScrollExtent) break;
-      _scroll.jumpTo(math.min(_scroll.position.maxScrollExtent, _scroll.position.pixels + _scroll.position.viewportDimension * 0.9));
+      if (!_scroll.hasClients) break;
+      // it can stand above or below what is on the screen
+      final p = _scroll.position, up = _seenLow < to;
+      if (up ? p.pixels >= p.maxScrollExtent : p.pixels <= 0) break;
+      _scroll.jumpTo((p.pixels + (up ? 1 : -1) * p.viewportDimension * 0.9).clamp(0.0, p.maxScrollExtent));
       WidgetsBinding.instance.scheduleFrame();
     }
     await Future<void>.delayed(const Duration(seconds: 2));
@@ -1758,6 +1826,11 @@ class _ChatPageState extends State<ChatPage> {
           _unselect();
           _startReply(m);
         }),
+        if (m['kind'] == 'sticker')
+          act(Icons.star_border_rounded, tx('Save to my stickers'), () {
+            _unselect();
+            _keepSticker(m['id'].toString());
+          }),
         if (text.isNotEmpty)
           act(Icons.copy_rounded, tx('Copy'), () {
             _unselect();
@@ -1794,7 +1867,7 @@ class _ChatPageState extends State<ChatPage> {
             curve: Curves.easeOutBack,
             builder: (_, v, child) => Transform.scale(scale: v, child: child),
             child: Material(
-              color: VC.dark ? const Color(0xFF202C33) : Colors.white,
+              color: VC.dialog,
               elevation: 5,
               borderRadius: BorderRadius.circular(30),
               child: Padding(
@@ -2015,9 +2088,9 @@ class _ChatPageState extends State<ChatPage> {
           margin: const EdgeInsets.symmetric(horizontal: 8),
           padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
           decoration: BoxDecoration(
-            color: VC.dark ? const Color(0xFF202C33) : Colors.white,
+            color: VC.dialog,
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: VC.dark ? const Color(0xFF0B141A) : const Color(0xFFEFE7DD), width: 1.5),
+            border: Border.all(color: VC.bg, width: 1.5),
           ),
           child: Text('${re.toSet().take(4).join()}${re.length > 1 ? ' ${re.length}' : ''}', style: TextStyle(fontSize: 13.5, color: VC.sub)),
         ),
@@ -2295,7 +2368,7 @@ class _ChatPageState extends State<ChatPage> {
       margin: const EdgeInsets.fromLTRB(8, 4, 8, 0),
       padding: const EdgeInsets.fromLTRB(10, 6, 2, 6),
       decoration: BoxDecoration(
-        color: VC.dark ? const Color(0xFF202C33) : Colors.white,
+        color: VC.dialog,
         borderRadius: BorderRadius.circular(12),
         border: Border(left: BorderSide(color: VC.green, width: 4)),
       ),
@@ -2306,6 +2379,7 @@ class _ChatPageState extends State<ChatPage> {
             Text(t, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: VC.sub)),
           ]),
         ),
+        if (!editing && _quotePic({'id': m['id'], 'k': m['kind']}) != null) _quotePic({'id': m['id'], 'k': m['kind']})!,
         IconButton(
           icon: const Icon(Icons.close_rounded, size: 20),
           onPressed: () => setState(() {
@@ -2319,22 +2393,10 @@ class _ChatPageState extends State<ChatPage> {
   }
 
   Future<void> _sendPhoto(EditedPhoto e) async {
-    if (_sending || !mounted) return;
+    if (!mounted) return;
     if (e.bytes.length > 6000000) return _toast(context, tr('mediaTooBig'));
-    setState(() => _sending = true);
-    try {
-      final r = await BotApi.I.sendMedia(widget.jid, 'image', e.bytes, caption: e.caption.trim(), once: e.once);
-      if (mounted) setState(() => _set(r));
-      _toBottom();
-    } catch (x) {
-      // what was drawn is not lost: it can be sent again
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(SnackBar(duration: const Duration(seconds: 15), content: Text(_err(x)), action: SnackBarAction(label: tx('Try again'), onPressed: () => _sendPhoto(e))));
-      }
-    }
-    if (mounted) setState(() => _sending = false);
+    final re = _takeReply(), cap = e.caption.trim();
+    _ship({'kind': 'image', 'caption': cap, 'mem': e.bytes, if (e.once) 'vo': true, if (re != null) 'q': _quoteOf(re)}, () => BotApi.I.sendMedia(widget.jid, 'image', e.bytes, caption: cap, once: e.once, reply: re?['id']?.toString()));
   }
 
   /// Take a photo with the camera and send it, like WhatsApp's camera button in the bar.
@@ -2405,11 +2467,9 @@ class _ChatPageState extends State<ChatPage> {
         builder: (_) => _MediaPreview(kind: kind, bytes: bytes, name: x.name, once: once, caption: kind == 'sticker' ? '' : _text.text),
       );
       if (cap == null || !mounted) return;
-      setState(() => _sending = true);
-      final r = await BotApi.I.sendMedia(widget.jid, kind, bytes, caption: kind == 'sticker' ? '' : cap.trim(), once: once);
       if (kind != 'sticker') _text.clear();
-      if (mounted) setState(() => _set(r));
-      _toBottom();
+      final re = _takeReply(), words = kind == 'sticker' ? '' : cap.trim();
+      _ship({'kind': kind, 'caption': words, if (kind == 'sticker') 'mem': bytes, if (re != null) 'q': _quoteOf(re)}, () => BotApi.I.sendMedia(widget.jid, kind, bytes, caption: words, once: once, reply: re?['id']?.toString()));
     } catch (e) {
       if (mounted) _toast(context, _err(e));
     }
@@ -2418,16 +2478,15 @@ class _ChatPageState extends State<ChatPage> {
 
   /// The sticker tray: your WhatsApp stickers (kept from your chats). Tap one and it goes straight away.
   Future<void> _openStickers() async {
-    if (_sending || _recording) return;
+    if (_recording) return;
     await showModalBottomSheet<void>(
       context: context,
       backgroundColor: VC.dark ? const Color(0xFF111B21) : Colors.white,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
       builder: (_) => _ChatStickerSheet(
-        jid: widget.jid,
-        onSent: (r) {
-          if (mounted) setState(() => _set(r));
-          _toBottom();
+        onPick: (id) {
+          final re = _takeReply();
+          _ship({'kind': 'sticker', 'caption': '', 'kept': id, if (re != null) 'q': _quoteOf(re)}, () => BotApi.I.sendKeptSticker(widget.jid, id, reply: re?['id']?.toString()));
         },
       ),
     );
@@ -2649,25 +2708,9 @@ class _ChatPageState extends State<ChatPage> {
 
   /// Not sent (no signal, the bot is starting): the words are not lost, one tap sends them again.
   Future<void> _sendVoice(Uint8List b, int secs, bool once) async {
-    if (!mounted || _sending) return;
-    setState(() => _sending = true);
-    try {
-      final r = await BotApi.I.sendMedia(widget.jid, 'audio', b, once: once, secs: secs);
-      if (mounted) setState(() => _set(r));
-      _toBottom();
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(SnackBar(
-            duration: const Duration(seconds: 12),
-            content: Text('${tx('The voice message was not sent.')} ${_err(e)}'),
-            action: SnackBarAction(label: tr('retry'), onPressed: () => _sendVoice(b, secs, once)),
-          ));
-      }
-    } finally {
-      if (mounted) setState(() => _sending = false);
-    }
+    if (!mounted) return;
+    final re = _takeReply();
+    _ship({'kind': 'audio', 'secs': secs, 'ptt': true, if (once) 'vo': true, if (re != null) 'q': _quoteOf(re)}, () => BotApi.I.sendMedia(widget.jid, 'audio', b, once: once, secs: secs, reply: re?['id']?.toString()));
   }
 
   Future<void> _disappearing() async {
@@ -2690,11 +2733,14 @@ class _ChatPageState extends State<ChatPage> {
   Future<void> _send() async {
     final t = _text.text.trim();
     if (t.isEmpty || _sending) return;
+    if (_editing == null) {
+      final re = _takeReply();
+      _text.clear();
+      return _ship({'kind': 'text', 'text': t, if (re != null) 'q': _quoteOf(re)}, () => BotApi.I.chatSend(widget.jid, t, reply: re?['id']?.toString()));
+    }
     setState(() => _sending = true);
     try {
-      final r = _editing != null
-          ? await BotApi.I.chatEdit(widget.jid, _editing!['id'].toString(), t)
-          : await BotApi.I.chatSend(widget.jid, t, reply: _replyTo?['id']?.toString());
+      final r = await BotApi.I.chatEdit(widget.jid, _editing!['id'].toString(), t);
       _text.clear();
       if (mounted) {
         setState(() {
@@ -2793,7 +2839,7 @@ class _ChatPageState extends State<ChatPage> {
               ? tx('checking…')
               : _seen;
 
-  void _openStories() => _playStories(context, widget.jid, widget.name);
+  void _stories() => _playStories(context, widget.jid, widget.name);
 
   // ---------- "typing…" on the other side ----------
   String _typedText = '';
@@ -2913,7 +2959,7 @@ class _ChatPageState extends State<ChatPage> {
     }
   }
 
-  static const _senderColors = [Color(0xFF1B7F5A), Color(0xFF0A84FF), Color(0xFFE08A00), Color(0xFF8E5CF6), Color(0xFFE0457B), Color(0xFF1AA6B7)];
+  static const _senderColors = [Color(0xFF2C8C9E), Color(0xFF0A84FF), Color(0xFFE08A00), Color(0xFF8E5CF6), Color(0xFFE0457B), Color(0xFF1AA6B7)];
 
   bool _sameDay(int a, int b) {
     final x = DateTime.fromMillisecondsSinceEpoch(a), y = DateTime.fromMillisecondsSinceEpoch(b);
@@ -2955,6 +3001,87 @@ class _ChatPageState extends State<ChatPage> {
         ]),
       );
 
+  /// A sticker was tapped: it is shown big, and can be kept (like in WhatsApp).
+  void _stickerSheet(Map m) {
+    final id = m['id'].toString();
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: VC.dialog,
+      showDragHandle: true,
+      builder: (c) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            SizedBox(width: 150, height: 150, child: FittedBox(child: StickerBubble(id: id))),
+            const SizedBox(height: 18),
+            GreenButton(tx('Save to my stickers'), onPressed: () {
+              Navigator.pop(c);
+              _keepSticker(id);
+            }),
+            const SizedBox(height: 4),
+            TextButton(
+              onPressed: () {
+                Navigator.pop(c);
+                _startReply(m);
+              },
+              child: Text(tx('Reply'), style: TextStyle(color: VC.text, fontWeight: FontWeight.w600)),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  /// The small picture of an answered sticker, photo or video.
+  Widget? _quotePic(Map q, {double size = 42}) {
+    final id = q['id']?.toString() ?? '';
+    final m = _msgs.where((x) => x['id']?.toString() == id).firstOrNull;
+    final k = (q['k'] ?? m?['kind'] ?? '').toString();
+    if (id.isEmpty || m?['del'] != null || m?['vo'] == true || !const {'sticker', 'image'}.contains(k)) {
+      return _kindIcon.containsKey(k) && k != 'text' ? SizedBox(width: 24, height: size, child: Icon(_kindIcon[k], size: 20, color: VC.sub)) : null;
+    }
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(k == 'image' ? 6 : 0),
+      child: Image.network(
+        BotApi.I.mediaUrl(id),
+        headers: BotApi.I.headers,
+        width: size,
+        height: size,
+        cacheWidth: 130,
+        gaplessPlayback: true,
+        fit: k == 'image' ? BoxFit.cover : BoxFit.contain,
+        loadingBuilder: (_, w, p) => p == null ? w : SizedBox(width: size, height: size),
+        errorBuilder: (_, __, ___) => SizedBox(width: 24, height: size, child: Icon(_kindIcon[k], size: 20, color: VC.sub)),
+      ),
+    );
+  }
+
+  Widget _quoteBox(Map q, Color sub, {Color? plain}) {
+    final pic = _quotePic(q);
+    final box = Container(
+      margin: const EdgeInsets.only(bottom: 4),
+      decoration: BoxDecoration(color: plain ?? Colors.black.withAlpha(VC.dark ? 50 : 14), borderRadius: BorderRadius.circular(10)),
+      clipBehavior: Clip.antiAlias,
+      child: IntrinsicHeight(
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Container(width: 4, color: VC.green),
+          Flexible(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(8, 5, 10, 5),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
+                Text(q['mine'] == true ? tx('You') : (widget.jid.endsWith('@g.us') ? tx('Reply') : widget.name),
+                    maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: VC.green)),
+                Text((q['text'] ?? '').toString(), maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: sub)),
+              ]),
+            ),
+          ),
+          if (pic != null) Padding(padding: const EdgeInsets.all(4), child: Center(child: pic)),
+        ]),
+      ),
+    );
+    return box;
+  }
+
   Widget _bubble(Map m, bool first) {
     final me = m['fromMe'] == true;
     final kind = (m['kind'] ?? 'text').toString();
@@ -2966,18 +3093,19 @@ class _ChatPageState extends State<ChatPage> {
     final edited = m['edited'] != null && !deleted;
     final at = ((m['at'] as num?) ?? 0).toInt();
     final who = (m['who'] ?? '').toString();
-    final bg = me ? (VC.dark ? const Color(0xFF005C4B) : const Color(0xFFD9FDD3)) : (VC.dark ? const Color(0xFF202C33) : Colors.white);
-    final ink = VC.dark ? const Color(0xFFE9EDEF) : const Color(0xFF111B21);
-    final sub = VC.dark ? Colors.white54 : const Color(0xFF667781);
-    const r = Radius.circular(12);
+    // ours: a light tint of the app's colour, so that everything inside (bars, buttons, links) stays easy to see on it
+    final bg = me ? (VC.dark ? Color.lerp(VC.green, const Color(0xFF17171B), 0.62)! : Color.lerp(VC.green, Colors.white, 0.8)!) : (VC.dark ? const Color(0xFF2A2A30) : Colors.white);
+    final ink = VC.text;
+    final sub = VC.dark ? Colors.white60 : const Color(0xFF5F6169);
+    const r = Radius.circular(20), near = Radius.circular(7);
     final bubble = Container(
       constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.76),
-      padding: kind == 'image' || kind == 'sticker' || kind == 'video' ? const EdgeInsets.fromLTRB(4, 4, 4, 5) : const EdgeInsets.fromLTRB(9, 6, 9, 5),
+      padding: kind == 'image' || kind == 'sticker' || kind == 'video' ? const EdgeInsets.fromLTRB(4, 4, 4, 5) : const EdgeInsets.fromLTRB(13, 8, 13, 6),
       decoration: BoxDecoration(
         color: kind == 'sticker' ? Colors.transparent : bg,
         borderRadius: BorderRadius.only(
-          topLeft: !me && first ? Radius.zero : r,
-          topRight: me && first ? Radius.zero : r,
+          topLeft: !me && !first ? near : r,
+          topRight: me && !first ? near : r,
           bottomLeft: r,
           bottomRight: r,
         ),
@@ -2990,22 +3118,26 @@ class _ChatPageState extends State<ChatPage> {
             child: Text(who, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: _senderColors[who.hashCode.abs() % _senderColors.length])),
           ),
         if (q != null && !deleted)
-          Container(
-            margin: const EdgeInsets.only(bottom: 4),
-            padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
-            decoration: BoxDecoration(
-              color: Colors.black.withAlpha(VC.dark ? 50 : 14),
-              borderRadius: BorderRadius.circular(6),
-              border: Border(left: BorderSide(color: VC.green, width: 3)),
-            ),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-              Text(q['mine'] == true ? tx('You') : (widget.jid.endsWith('@g.us') ? tx('Reply') : widget.name),
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: VC.green)),
-              Text((q['text'] ?? '').toString(), maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: sub)),
-            ]),
+          GestureDetector(
+            // a tap goes to the message that was answered
+            onTap: q['id'] == null ? null : () => _goTo(q['id'].toString()),
+            child: _quoteBox(q, sub, plain: kind == 'sticker' ? bg : null),
           ),
-        if (!deleted && kind == 'sticker' && m['id'] != null)
-          Padding(padding: const EdgeInsets.only(bottom: 3), child: StickerBubble(key: ValueKey('stk-${m['id']}'), id: m['id'].toString(), sound: ((m['snd'] as num?) ?? 0).toInt()))
+        if (!deleted && m['mem'] is Uint8List)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 3),
+            child: ClipRRect(borderRadius: BorderRadius.circular(kind == 'sticker' ? 0 : 8), child: Image.memory(m['mem'] as Uint8List, width: kind == 'sticker' ? StickerBubble.size : 220, fit: BoxFit.cover, gaplessPlayback: true, errorBuilder: (_, __, ___) => _photoMissing(kind))),
+          )
+        else if (!deleted && kind == 'sticker' && m['id'] != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 3),
+            child: GestureDetector(
+              onTap: m['kept'] != null ? null : () => _stickerSheet(m),
+              child: StickerBubble(key: ValueKey('stk-${m['id']}'), id: (m['kept'] ?? m['id']).toString(), sound: ((m['snd'] as num?) ?? 0).toInt()),
+            ),
+          )
+        else if (!deleted && m['go'] != null && kind != 'text')
+          _mediaChip(kind, m)
         else if (!deleted && kind == 'video' && m['id'] != null)
           Padding(padding: const EdgeInsets.only(bottom: 3), child: VideoBubble(m: m, onPlay: () => _playVideo(context, m['id'].toString())))
         else if (!deleted && kind == 'document' && m['id'] != null)
@@ -3102,17 +3234,18 @@ class _ChatPageState extends State<ChatPage> {
         : Column(crossAxisAlignment: me ? CrossAxisAlignment.end : CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [bubble, _reactPill(m, me)]);
     // swipe the message to the right = reply to it
     final tappable = SwipeReply(
-      onReply: deleted || _selId.isNotEmpty ? null : () => _startReply(m),
+      onReply: deleted || _selId.isNotEmpty || m['go'] != null ? null : () => _startReply(m),
       child: GestureDetector(
-        onLongPressStart: deleted ? null : (d) => _select(m, d.globalPosition),
-        onTapUp: _selId.isEmpty || deleted
+        onTap: m['go'] != null && m['st'] == -1 ? () => _again(m) : null,
+        onLongPressStart: deleted || m['go'] != null ? null : (d) => _select(m, d.globalPosition),
+        onTapUp: _selId.isEmpty || deleted || m['go'] != null
             ? null
             : (d) => picked ? _unselect() : _select(m, d.globalPosition),
         // while a message is picked, a tap picks and never opens a photo or a link
         child: AbsorbPointer(absorbing: _selId.isNotEmpty, child: full),
       ),
     );
-    final tail = (first && kind != 'sticker') ? CustomPaint(size: const Size(8, 12), painter: _TailPainter(bg, me)) : const SizedBox(width: 8);
+    const tail = SizedBox(width: 8);
     return Container(
       color: picked || (_atId.isNotEmpty && m['id']?.toString() == _atId) ? VC.green.withAlpha(45) : null,
       padding: EdgeInsets.only(top: first ? 6 : 1.5, bottom: 1.5),
@@ -3141,21 +3274,20 @@ class _ChatPageState extends State<ChatPage> {
   @override
   Widget build(BuildContext context) {
     final group = widget.jid.endsWith('@g.us');
-    final sel = _sel;
+    final sel = _sel, shown = _all;
     return PopScope(
       canPop: sel == null,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _unselect();
       },
       child: Scaffold(
-      backgroundColor: VC.dark ? const Color(0xFF0B141A) : const Color(0xFFEFE7DD),
       appBar: sel != null ? _selBar(sel) : AppBar(
         titleSpacing: 0,
         title: InkWell(
           onTap: _openProfile,
           child: Row(children: [
             GestureDetector(
-              onTap: _storyAt > 0 ? _openStories : _openProfile,
+              onTap: _storyAt > 0 ? _stories : _openProfile,
               child: _StoryRing(at: _storyAt, jid: widget.jid, child: _Avatar(_newName ?? widget.name, group: group, size: _storyAt > 0 ? 32 : 40, jid: widget.jid)),
             ),
             const SizedBox(width: 10),
@@ -3204,12 +3336,11 @@ class _ChatPageState extends State<ChatPage> {
           ),
         ],
       ),
-      body: CustomPaint(
-        painter: _WallpaperPainter(VC.dark),
+      body: SizedBox.expand(
         child: Column(children: [
           if (_saved == false && !_barClosed)
             Material(
-              color: VC.dark ? const Color(0xFF182229) : Colors.white,
+              color: VC.card,
               child: InkWell(
                 onTap: _addContact,
                 child: Padding(
@@ -3238,12 +3369,13 @@ class _ChatPageState extends State<ChatPage> {
                         controller: _scroll,
                         reverse: true,
                         padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
-                        itemCount: _msgs.length,
+                        itemCount: shown.length,
                         itemBuilder: (_, ri) {
-                          final i = _msgs.length - 1 - ri;
-                          final m = _msgs[i];
+                          _seenLow = ri;
+                          final i = shown.length - 1 - ri;
+                          final m = shown[i];
                           final at = ((m['at'] as num?) ?? 0).toInt();
-                          final prev = i > 0 ? _msgs[i - 1] : null;
+                          final prev = i > 0 ? shown[i - 1] : null;
                           final pAt = ((prev?['at'] as num?) ?? 0).toInt();
                           final newDay = prev == null || !_sameDay(pAt, at);
                           final first = prev == null || newDay || prev['fromMe'] != m['fromMe'] || (prev['who'] ?? '') != (m['who'] ?? '');
@@ -3264,7 +3396,7 @@ class _ChatPageState extends State<ChatPage> {
                               duration: const Duration(milliseconds: 200),
                               curve: Curves.easeOutBack,
                               child: Material(
-                                color: VC.dark ? const Color(0xFF202C33) : Colors.white,
+                                color: VC.dialog,
                                 elevation: 3,
                                 shape: const CircleBorder(),
                                 child: InkWell(
@@ -3292,7 +3424,7 @@ class _ChatPageState extends State<ChatPage> {
                       ? Container(
                           height: 48,
                           padding: const EdgeInsets.symmetric(horizontal: 14),
-                          decoration: BoxDecoration(color: VC.dark ? const Color(0xFF202C33) : Colors.white, borderRadius: BorderRadius.circular(26)),
+                          decoration: BoxDecoration(color: VC.dialog, borderRadius: BorderRadius.circular(26)),
                           child: Row(children: [
                             const _BlinkDot(),
                             const SizedBox(width: 8),
@@ -3306,7 +3438,7 @@ class _ChatPageState extends State<ChatPage> {
                       : Container(
                     // WhatsApp-style pill: sticker/emoji on the left, then the text, then the clip and the camera on the right
                     decoration: BoxDecoration(
-                      color: VC.dark ? const Color(0xFF202C33) : Colors.white,
+                      color: VC.dialog,
                       borderRadius: BorderRadius.circular(26),
                       boxShadow: [BoxShadow(color: Colors.black.withAlpha(22), blurRadius: 3, offset: const Offset(0, 1))],
                     ),
@@ -3316,7 +3448,7 @@ class _ChatPageState extends State<ChatPage> {
                         height: 48,
                         child: IconButton(
                           padding: EdgeInsets.zero,
-                          onPressed: _sending ? null : _openStickers,
+                          onPressed: _openStickers,
                           icon: Icon(Icons.emoji_emotions_outlined, color: VC.sub, size: 24),
                         ),
                       ),
@@ -3380,7 +3512,7 @@ class _ChatPageState extends State<ChatPage> {
                         width: 48,
                         height: 48,
                         child: IconButton.filled(
-                          style: IconButton.styleFrom(backgroundColor: _recording ? const Color(0xFFFF3B30) : const Color(0xFF00A884)),
+                          style: IconButton.styleFrom(backgroundColor: _recording ? const Color(0xFFFF3B30) : VC.green),
                           onPressed: _sending ? null : (mic ? (_recording ? () => _stopRec() : () => _startRec()) : _send),
                           icon: _sending
                               ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
@@ -3607,9 +3739,8 @@ class _PollDialogState extends State<_PollDialog> {
 /// The chat sticker tray: your WhatsApp stickers (kept from your chats). Tap one and it is sent straight away,
 /// and the tray stays open so you can send a few, like WhatsApp.
 class _ChatStickerSheet extends StatefulWidget {
-  const _ChatStickerSheet({required this.jid, required this.onSent});
-  final String jid;
-  final void Function(Map<String, dynamic>) onSent;
+  const _ChatStickerSheet({required this.onPick});
+  final void Function(String id) onPick;
   @override
   State<_ChatStickerSheet> createState() => _ChatStickerSheetState();
 }
@@ -3620,7 +3751,6 @@ class _ChatStickerSheetState extends State<_ChatStickerSheet> {
   static String _lastFor = '';
   List<String>? _ids = _lastFor == BotApi.I.number ? _lastIds : null;
   String _err = '';
-  String? _sendingId; // the sticker being sent right now (stops a double tap)
 
   @override
   void initState() {
@@ -3644,18 +3774,10 @@ class _ChatStickerSheetState extends State<_ChatStickerSheet> {
     }
   }
 
-  Future<void> _send(String id) async {
-    if (_sendingId != null) return;
-    setState(() => _sendingId = id);
-    try {
-      final r = await BotApi.I.sendKeptSticker(widget.jid, id);
-      widget.onSent(r);
-    } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context)
-        ..clearSnackBars()
-        ..showSnackBar(SnackBar(content: Text(_err_(e))));
-    }
-    if (mounted) setState(() => _sendingId = null);
+  void _send(String id) {
+    HapticFeedback.selectionClick();
+    Navigator.pop(context); // it goes straight into the chat
+    widget.onPick(id);
   }
 
   /// Hold a sticker: keep it for good, or take a kept one out again.
@@ -3709,19 +3831,16 @@ class _ChatStickerSheetState extends State<_ChatStickerSheet> {
         itemCount: ids.length,
         itemBuilder: (_, i) {
           final id = ids[i];
-          final busy = _sendingId == id;
           return InkWell(
-            onTap: _sendingId == null ? () => _send(id) : null,
+            onTap: () => _send(id),
             onLongPress: () => _keepOrRemove(id),
             borderRadius: BorderRadius.circular(12),
             child: Opacity(
-              opacity: _sendingId != null && !busy ? 0.4 : 1,
+              opacity: 1,
               child: Container(
                 decoration: BoxDecoration(color: VC.soft, borderRadius: BorderRadius.circular(12)),
                 padding: const EdgeInsets.all(6),
-                child: Stack(fit: StackFit.expand, children: [busy
-                    ? const Center(child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)))
-                    : CachedNetworkImage(
+                child: Stack(fit: StackFit.expand, children: [CachedNetworkImage(
                         imageUrl: BotApi.I.mediaUrl(id),
                         cacheKey: 'stk-${BotApi.I.number}-$id',
                         httpHeaders: BotApi.I.headers,
@@ -3799,69 +3918,6 @@ class _WavePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _WavePainter old) => old.color != color;
-}
-
-/// The little corner of a first bubble, like WhatsApp's.
-class _TailPainter extends CustomPainter {
-  final Color color;
-  final bool right;
-  _TailPainter(this.color, this.right);
-  @override
-  void paint(Canvas canvas, Size size) {
-    final path = Path();
-    if (right) {
-      path
-        ..moveTo(0, 0)
-        ..lineTo(size.width, 0)
-        ..lineTo(0, size.height)
-        ..close();
-    } else {
-      path
-        ..moveTo(size.width, 0)
-        ..lineTo(0, 0)
-        ..lineTo(size.width, size.height)
-        ..close();
-    }
-    canvas.drawPath(path, Paint()..color = color);
-  }
-
-  @override
-  bool shouldRepaint(covariant _TailPainter old) => old.color != color || old.right != right;
-}
-
-/// A soft doodle wallpaper (small circles, plus signs and rings on a warm paper colour).
-class _WallpaperPainter extends CustomPainter {
-  final bool dark;
-  _WallpaperPainter(this.dark);
-  @override
-  void paint(Canvas canvas, Size size) {
-    final p = Paint()
-      ..color = (dark ? Colors.white : const Color(0xFF8A7A5C)).withAlpha(dark ? 10 : 22)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.4
-      ..strokeCap = StrokeCap.round;
-    const step = 46.0;
-    var row = 0;
-    for (double y = 18; y < size.height; y += step, row++) {
-      for (double x = (row.isEven ? 18 : 41); x < size.width; x += step) {
-        switch (((x ~/ step) + row * 3) % 4) {
-          case 0:
-            canvas.drawCircle(Offset(x, y), 4, p);
-          case 1:
-            canvas.drawLine(Offset(x - 4, y), Offset(x + 4, y), p);
-            canvas.drawLine(Offset(x, y - 4), Offset(x, y + 4), p);
-          case 2:
-            canvas.drawCircle(Offset(x, y), 1.6, p..style = PaintingStyle.fill);
-            p.style = PaintingStyle.stroke;
-          default:
-            canvas.drawArc(Rect.fromCircle(center: Offset(x, y), radius: 5), 0.4, 4.6, false, p);
-        }
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _WallpaperPainter old) => old.dark != dark;
 }
 
 // ======================= Deleted messages =======================
@@ -4386,7 +4442,7 @@ Future<void> _saveMedia(BuildContext c, String id, {String kind = 'image', Strin
     final dir = await const MethodChannel('ms/update').invokeMethod<String>('cacheDir') ?? '';
     final e = ext[mime] ?? (mime.contains('/') ? mime.split('/').last.replaceAll(RegExp(r'[^a-z0-9]'), '') : 'bin');
     final own = name.replaceAll(RegExp(r'[\\/:*?"<>|\x00-\x1f]'), '_').trim();
-    final fileName = own.isNotEmpty && !own.startsWith('.') ? own : 'Zanebot-${DateTime.now().millisecondsSinceEpoch ~/ 1000}.$e';
+    final fileName = own.isNotEmpty && !own.startsWith('.') ? own : 'Zanora-${DateTime.now().millisecondsSinceEpoch ~/ 1000}.$e';
     tmp = File('$dir/$fileName');
     await tmp.writeAsBytes(res.bodyBytes);
     final uri = await const MethodChannel('zane/media').invokeMethod<String>('save', {'path': tmp.path, 'name': fileName, 'mime': mime});
@@ -4542,20 +4598,6 @@ class ViewOncePage extends StatelessWidget {
           );
         },
       );
-}
-
-// ======================= Statuses =======================
-/// Opens one status: a photo or a video. A text-only status has nothing more to open.
-void _openStatus(BuildContext c, Map st) {
-  final kind = (st['kind'] ?? 'text').toString();
-  if (st['id'] == null) return;
-  if (kind == 'image') {
-    _showImage(c, st['id'].toString());
-  } else if (kind == 'video') {
-    _playVideo(c, st['id'].toString());
-  } else if (kind == 'audio') {
-    _playAudio(c, st['id'].toString());
-  }
 }
 
 /// Reply to a status, like WhatsApp: type a message, or record a voice message.
@@ -4728,13 +4770,29 @@ Future<void> _playStories(BuildContext c, String jid, String name) async {
   }
 }
 
+/// The same for statuses that are here already (mine, the list of all, the deleted ones).
+void _openStories(BuildContext c, String name, List<Map> items) {
+  if (items.isEmpty) return;
+  final l = [...items]..sort((a, b) => ((a['at'] as num?) ?? 0).compareTo((b['at'] as num?) ?? 0));
+  Navigator.of(c).push(MaterialPageRoute<void>(fullscreenDialog: true, builder: (_) => _StoryPlayer(items: l, name: name, jid: (l.first['jid'] ?? '').toString(), mine: l.first['me'] == true || l.first['del'] != null)));
+}
+
 /// Full screen: tap right = next, tap left = back, hold = pause, swipe down = close. The next one starts by itself.
 class _StoryPlayer extends StatefulWidget {
-  const _StoryPlayer({required this.items, required this.name, required this.jid});
+  const _StoryPlayer({required this.items, required this.name, required this.jid, this.mine = false});
+  final bool mine; // nobody to answer
   final List<Map> items;
   final String name, jid;
   @override
   State<_StoryPlayer> createState() => _StoryPlayerState();
+}
+
+/// The colour behind a written status; one that is not known gets one of WhatsApp's, always the same.
+Color _storyColor(Map m) {
+  final bg = ((m['bg'] as num?) ?? 0).toInt();
+  if (bg != 0) return Color(bg | 0xFF000000);
+  const own = [Color(0xFF1F6F5C), Color(0xFF5B4B8A), Color(0xFF8A3B4F), Color(0xFF2F5D8C), Color(0xFF9A5B2B), Color(0xFF3E6B3A)];
+  return own[(m['id'] ?? '').toString().codeUnits.fold<int>(0, (a, b) => (a * 31 + b) & 0xffffff) % own.length];
 }
 
 class _StoryPlayerState extends State<_StoryPlayer> with SingleTickerProviderStateMixin, WidgetsBindingObserver {
@@ -4795,7 +4853,8 @@ class _StoryPlayerState extends State<_StoryPlayer> with SingleTickerProviderSta
     _ready = false;
     _data.removeWhere((k, _) => (k - i).abs() > 1);
     if (mounted) setState(() {});
-    var time = const Duration(seconds: 6);
+    // a long text stays longer
+    var time = Duration(milliseconds: _kind == 'text' ? (4500 + (_m['text'] ?? '').toString().length * 45).clamp(5000, 20000) : 6000);
     try {
       if (_kind == 'image') {
         final (b, _) = await _get(i);
@@ -4840,7 +4899,34 @@ class _StoryPlayerState extends State<_StoryPlayer> with SingleTickerProviderSta
     if (i + 1 < widget.items.length && widget.items[i + 1]['kind'] != 'text') _get(i + 1).ignore(); // the next one is already here when it is its turn
   }
 
+  bool _more = false; // a long caption is open
+  String? _flew; // an emoji that was just sent
+  Future<void> _emoji(String e) async {
+    if (_flew != null) return;
+    HapticFeedback.selectionClick();
+    _pause();
+    setState(() => _flew = e);
+    try {
+      await BotApi.I.replyStatus(widget.jid, _m['id'].toString(), e);
+    } catch (x) {
+      if (mounted) _toast(context, _err(x));
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+    if (!mounted) return;
+    setState(() => _flew = null);
+    if (!_replying) _resume();
+  }
+
+  Future<void> _answer() async {
+    _replying = true;
+    _pause();
+    await _replyStatus(context, widget.jid, _m['id'].toString());
+    _replying = false;
+    if (mounted) _resume();
+  }
+
   void _go(int i) {
+    _more = false;
     if (i >= widget.items.length) {
       Navigator.of(context).maybePop();
       return;
@@ -4879,11 +4965,18 @@ class _StoryPlayerState extends State<_StoryPlayer> with SingleTickerProviderSta
     }
     if (_vc != null && _kind == 'video') return Center(child: AspectRatio(aspectRatio: _vc!.value.aspectRatio, child: VideoPlayer(_vc!)));
     if (_vc != null) return const Center(child: Icon(Icons.graphic_eq_rounded, color: Colors.white, size: 96));
-    return Container(
-      color: const Color(0xFF1B7F5A),
+    // a written status: its own colour and letters, as big as they fit
+    final t = (_m['text'] ?? '').toString(), n = t.runes.length + '\n'.allMatches(t).length * 18;
+    final font = ((_m['font'] as num?) ?? 0).toInt();
+    var style = TextStyle(color: Color(((_m['fg'] as num?) ?? 0xFFFFFFFF).toInt() | 0xFF000000), fontSize: n < 50 ? 36 : n < 110 ? 30 : n < 220 ? 25 : n < 380 ? 21 : n < 600 ? 18 : 15, height: 1.32, fontWeight: font == 7 || font == 9 ? FontWeight.w800 : FontWeight.w600);
+    if (font == 1) style = style.copyWith(fontFamily: 'serif');
+    if (font == 2 || font == 6) style = style.copyWith(fontStyle: FontStyle.italic);
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 250),
+      color: _storyColor(_m),
       alignment: Alignment.center,
-      padding: const EdgeInsets.fromLTRB(28, 110, 28, 90),
-      child: SingleChildScrollView(child: Text((_m['text'] ?? '').toString(), textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 25, height: 1.35, fontWeight: FontWeight.w600))),
+      padding: const EdgeInsets.fromLTRB(26, 110, 26, 110),
+      child: LayoutBuilder(builder: (_, box) => FittedBox(fit: BoxFit.scaleDown, child: SizedBox(width: box.maxWidth, child: Text(t, textAlign: TextAlign.center, style: style)))),
     );
   }
 
@@ -4960,75 +5053,67 @@ class _StoryPlayerState extends State<_StoryPlayer> with SingleTickerProviderSta
             top: false,
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               if (media && text.isNotEmpty)
-                IgnorePointer(
+                GestureDetector(
+                  onTap: () {
+                    setState(() => _more = !_more);
+                    _more ? _pause() : _resume();
+                  },
                   child: Container(
                     width: double.infinity,
-                    color: Colors.black45,
-                    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-                    child: Text(text, maxLines: 5, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 15)),
+                    decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.transparent, Colors.black54, Colors.black87])),
+                    padding: const EdgeInsets.fromLTRB(20, 30, 20, 12),
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.5),
+                      child: SingleChildScrollView(
+                        physics: _more ? null : const NeverScrollableScrollPhysics(),
+                        child: Text(text, maxLines: _more ? null : 3, overflow: _more ? null : TextOverflow.ellipsis, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 16, height: 1.35)),
+                      ),
+                    ),
                   ),
                 ),
-              TextButton.icon(
-                onPressed: () async {
-                  _replying = true;
-                  _pause();
-                  await _replyStatus(context, widget.jid, _m['id'].toString());
-                  _replying = false;
-                  if (mounted) _resume();
-                },
-                icon: const Icon(Icons.reply_rounded, color: Colors.white),
-                label: Text(tx('Reply'), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
-              ),
+              if (!widget.mine)
+                Container(
+                  color: media ? Colors.black87 : Colors.transparent,
+                  padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
+                  child: Row(children: [
+                    Expanded(
+                      child: Semantics(
+                        button: true,
+                        label: tx('Reply'),
+                        child: GestureDetector(
+                          onTap: _answer,
+                          child: Container(
+                            height: 48,
+                            alignment: Alignment.centerLeft,
+                            padding: const EdgeInsets.symmetric(horizontal: 18),
+                            decoration: BoxDecoration(color: Colors.white.withAlpha(38), borderRadius: BorderRadius.circular(24)),
+                            child: Text(tx('Reply'), style: const TextStyle(color: Colors.white, fontSize: 16)),
+                          ),
+                        ),
+                      ),
+                    ),
+                    for (final e in const ['❤️', '😂', '😮'])
+                      InkResponse(onTap: () => _emoji(e), radius: 26, child: SizedBox(width: 46, height: 48, child: Center(child: Text(e, style: const TextStyle(fontSize: 26))))),
+                  ]),
+                ),
             ]),
           ),
         ),
+        if (_flew != null)
+          IgnorePointer(
+            child: Center(
+              child: TweenAnimationBuilder<double>(
+                tween: Tween(begin: 0, end: 1),
+                duration: const Duration(milliseconds: 700),
+                curve: Curves.easeOutBack,
+                builder: (_, v, __) => Transform.translate(offset: Offset(0, 120 * (1 - v)), child: Opacity(opacity: v.clamp(0, 1), child: Text(_flew!, style: TextStyle(fontSize: 40 + 60 * v)))),
+              ),
+            ),
+          ),
       ]),
     );
   }
 }
-
-/// All of one contact's statuses, newest first. Tap one to open it.
-void _showContactStatuses(BuildContext c, String name, List<Map> items) => showModalBottomSheet<void>(
-      context: c,
-      backgroundColor: VC.dialog,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
-      builder: (sheet) => SafeArea(
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxHeight: MediaQuery.of(sheet).size.height * 0.75),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
-              child: Row(children: [
-                Expanded(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800))),
-                Text('${items.length}', style: TextStyle(color: VC.sub, fontWeight: FontWeight.w700)),
-              ]),
-            ),
-            Flexible(
-              child: ListView(shrinkWrap: true, children: [
-                for (final st in items)
-                  _row(
-                    lead: IconBubble(_kindIcon[(st['kind'] ?? 'text').toString()] ?? Icons.notes_rounded, size: 40),
-                    title: (st['text'] ?? '').toString().isNotEmpty ? st['text'].toString() : tr('k_${(st['kind'] ?? 'text')}'),
-                    trail: _ago(c, ((st['at'] as num?) ?? 0).toInt()),
-                    trailing: st['me'] != true && (st['jid'] ?? '').toString().isNotEmpty && st['id'] != null
-                        ? IconButton(
-                            tooltip: tx('Reply'),
-                            icon: Icon(Icons.reply_rounded, color: VC.green),
-                            onPressed: () => _replyStatus(c, st['jid'].toString(), st['id'].toString()),
-                          )
-                        : null,
-                    onTap: () {
-                      Navigator.pop(sheet);
-                      _openStatus(c, st);
-                    },
-                  ),
-              ]),
-            ),
-          ]),
-        ),
-      ),
-    );
 
 /// A list that is asked for every few seconds: the server sends it again only when it changed.
 class _Again {
@@ -5096,7 +5181,7 @@ class StatusesPage extends StatelessWidget {
             badge: items.length > 1 ? items.length : 0,
             trailing: Icon(_kindIcon[kind] ?? Icons.notes_rounded, size: 16, color: VC.sub),
             onLongPress: () => _copyText(c, (m['text'] ?? '').toString()),
-            onTap: items.length > 1 || kind == 'text' ? () => _showContactStatuses(c, _name(m), items) : () => _openStatus(c, m),
+            onTap: () => _openStories(c, _name(m), items),
           );
         },
       );
@@ -5123,7 +5208,7 @@ class DeletedStatusesPage extends StatelessWidget {
             trail: _ago(c, ((m['del'] as num?) ?? 0).toInt()),
             trailing: Icon(_kindIcon[kind] ?? Icons.notes_rounded, size: 16, color: VC.sub),
             onLongPress: () => _copyText(c, (m['text'] ?? '').toString()),
-            onTap: () => kind == 'text' ? _showContactStatuses(c, m['name'].toString(), [m]) : _openStatus(c, m),
+            onTap: () => _openStories(c, m['name'].toString(), [m]),
           );
         },
       );

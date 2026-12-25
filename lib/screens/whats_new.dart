@@ -4,10 +4,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../core/lang.dart';
 import '../core/native.dart';
 import '../core/theme.dart';
-import 'zen_chat.dart';
+import '../music/music.dart';
 
 /// Change this with every update that has something to show: the pages then come up once more, once on each phone.
-const kNewsId = '2026-12-zen';
+const kNewsId = '2026-12-zanora';
 const _kSeen = 'whatsNewSeen';
 
 /// The pages after an update, once on each phone (whoever is logged in). A new install has nothing "new": [updated] is
@@ -17,18 +17,12 @@ Future<void> showWhatsNew(BuildContext context, {required bool updated}) async {
   if (p.getString(_kSeen) == kNewsId) return;
   await p.setString(_kSeen, kNewsId);
   if (!updated) return;
-  if (!Zen.open.value) {
-    try {
-      await Zen.look().timeout(const Duration(seconds: 3)); // is Zen Chat there for this person?
-    } catch (_) {}
-  }
   if (!context.mounted) return;
-  await Navigator.of(context).push(MaterialPageRoute<void>(fullscreenDialog: true, builder: (_) => WhatsNewPage(zen: Zen.open.value)));
+  await Navigator.of(context).push(MaterialPageRoute<void>(fullscreenDialog: true, builder: (_) => const WhatsNewPage()));
 }
 
 class WhatsNewPage extends StatefulWidget {
-  final bool zen; // Zen Chat is switched on for this person
-  const WhatsNewPage({super.key, required this.zen});
+  const WhatsNewPage({super.key});
   @override
   State<WhatsNewPage> createState() => _WhatsNewPageState();
 }
@@ -44,22 +38,21 @@ class _WhatsNewPageState extends State<WhatsNewPage> {
   }
 
   List<(IconData, List<Color>, String, List<(IconData, String)>)> get _pages => [
-        if (widget.zen)
-          (Icons.groups_rounded, const [Color(0xFF12A074), Color(0xFF0B5C4A)], tx('New Zen Chat'), [
-            (Icons.donut_large_rounded, tx('Status, like WhatsApp')),
-            (Icons.person_add_alt_1_rounded, tx('Follow people, private accounts')),
-            (Icons.alternate_email_rounded, tx('Mention with @, swipe to reply')),
-            if (!isIos) (Icons.notifications_active_rounded, tx('Reply from the notification')),
-          ]),
-        (Icons.chat_rounded, const [Color(0xFF1FA67A), Color(0xFF0E6B52)], tx('WhatsApp chats'), [
-          (Icons.touch_app_rounded, tx('Hold a message to reply, react or forward')),
-          (Icons.shortcut_rounded, tx('Forward to 5 chats with a note')),
-          (Icons.search_rounded, tx('Search chats, contacts and messages')),
-          (Icons.swipe_right_rounded, tx('Swipe to reply')),
+        (Icons.auto_awesome_rounded, const [Color(0xFFFF8FB4), Color(0xFF7C8CF0)], tx('Zanebot is now Zanora'), [
+          (Icons.palette_rounded, tx('A new look in the colours of your song')),
+          (Icons.touch_app_rounded, tx('Tap WhatsApp on Home: all tools come up')),
+          (Icons.send_rounded, tx('.Cmd: run a command for your friends')),
         ]),
-        (Icons.donut_large_rounded, const [Color(0xFF7A6BF0), Color(0xFF4B3FB8)], tx('Statuses'), [
-          (Icons.vertical_align_top_rounded, tx('Status circles on top of your chats')),
-          (Icons.auto_delete_outlined, tx('Deleted statuses are kept for 2 days')),
+        if (Music.here)
+          (Icons.music_note_rounded, const [Color(0xFFE8704A), Color(0xFFB03A6E)], tx('Music'), [
+            (Icons.search_rounded, tx('Search and play any song')),
+            (Icons.lyrics_rounded, tx('8D sound, playlists and friends')),
+            (Icons.lock_clock_rounded, tx('Plays with the screen off')),
+          ]),
+        (Icons.chat_rounded, const [Color(0xFF4D9BF0), Color(0xFF2B4FB8)], tx('WhatsApp chats'), [
+          (Icons.reply_rounded, tx('Tap a reply to go to its message')),
+          (Icons.emoji_emotions_rounded, tx('Save stickers, reply to stickers')),
+          (Icons.donut_large_rounded, tx('Statuses play like in WhatsApp')),
         ]),
       ];
 
@@ -106,12 +99,12 @@ class _WhatsNewPageState extends State<WhatsNewPage> {
                             ),
                           ),
                           const SizedBox(height: 18),
-                          Text(title, textAlign: TextAlign.center, style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800)),
+                          Text(title, textAlign: TextAlign.center, style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w700)),
                           const SizedBox(height: 10),
                           for (final (i, t) in rows)
                             ListTile(
                               leading: CircleAvatar(backgroundColor: colors.first.withAlpha(34), child: Icon(i, color: colors.first, size: 21)),
-                              title: Text(t, style: const TextStyle(fontSize: 14.5)),
+                              title: Text(t, style: const TextStyle(fontSize: 17)),
                             ),
                           const SizedBox(height: 14),
                         ]),
