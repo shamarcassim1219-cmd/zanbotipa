@@ -10,14 +10,14 @@ import shutil
 
 root = pathlib.Path(__file__).resolve().parent.parent
 runner = root / "ios" / "Runner"
-ours = "\n".join((root / "iphone" / f).read_text() for f in ("ZaneNative.swift", "VideoClip.swift"))
+ours = "\n".join((root / "iphone" / f).read_text() for f in ("ZaneNative.swift", "VideoClip.swift", "AacFile.swift", "ZaneMusic.swift"))
 
 # --- AppDelegate: register our channels next to the plugins ---
 f = runner / "AppDelegate.swift"
 s = f.read_text()
 s, n = re.subn(
     r"^([ \t]*)GeneratedPluginRegistrant\.register\(with:\s*([^)\n]+)\)",
-    lambda m: f'{m[0]}\n{m[1]}if let zane = {m[2]}.registrar(forPlugin: "ZaneNative") {{ ZaneNative.register(with: zane) }}',
+    lambda m: f'{m[0]}\n{m[1]}if let zane = {m[2]}.registrar(forPlugin: "ZaneNative") {{ ZaneNative.register(with: zane); ZaneMusic.register(with: zane) }}',
     s, count=1, flags=re.M)
 if n != 1:
     raise SystemExit("AppDelegate.swift has changed: no GeneratedPluginRegistrant line found\n" + s)
@@ -49,7 +49,7 @@ p.update({
     "LSSupportsOpeningDocumentsInPlace": True,
     "ITSAppUsesNonExemptEncryption": False,
     "LSApplicationQueriesSchemes": ["https", "whatsapp", "tg", "tel", "altstore", "sidestore"],
-    "UIBackgroundModes": ["fetch"],
+    "UIBackgroundModes": ["fetch", "audio"],
     "BGTaskSchedulerPermittedIdentifiers": ["online.zanebot.notices"],
     "UISupportedInterfaceOrientations": ["UIInterfaceOrientationPortrait", "UIInterfaceOrientationLandscapeLeft", "UIInterfaceOrientationLandscapeRight"],
 })

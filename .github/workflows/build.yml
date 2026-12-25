@@ -36,7 +36,7 @@ jobs:
   # Nothing is built for release or published when it closes by itself.
   opens:
     runs-on: macos-15-intel   # macos-latest was often not available for 15 minutes and the check was cancelled
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
@@ -72,6 +72,19 @@ jobs:
             sleep 10; for f in ~/Library/Logs/DiagnosticReports/Runner*.ips; do [ -f "$f" ] && head -c 60000 "$f" > /tmp/shot/crash.txt; done
             grep -n '"symbol"' /tmp/shot/crash.txt | head -30; exit 1
           fi
+      - name: Play a song on it
+        if: github.ref == 'refs/heads/preview'
+        continue-on-error: true
+        run: |
+          set -uo pipefail
+          cp iphone/test/music_main.dart lib/music_main.dart
+          flutter build ios --simulator --debug -t lib/music_main.dart > /tmp/shot/music-build.txt 2>&1; tail -5 /tmp/shot/music-build.txt
+          ID=$(xcrun simctl list devices booted -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([p['udid'] for k in d for p in d[k]][-1])")
+          BID=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' build/ios/iphonesimulator/Runner.app/Info.plist)
+          xcrun simctl terminate "$ID" "$BID" || true; xcrun simctl install "$ID" build/ios/iphonesimulator/Runner.app
+          (xcrun simctl spawn "$ID" log stream --style compact --predicate 'eventMessage CONTAINS "MUSICTEST" OR eventMessage CONTAINS "ZaneMusic"' > /tmp/shot/music.txt 2>&1 & echo $! > /tmp/logpid)
+          sleep 3; xcrun simctl launch "$ID" "$BID"; sleep 70; xcrun simctl io "$ID" screenshot /tmp/shot/music.png; sleep 95
+          kill $(cat /tmp/logpid) || true; tail -70 /tmp/shot/music.txt | cut -c1-220
       - name: Keep the picture
         if: always()
         run: |
@@ -106,6 +119,7 @@ jobs:
         if: github.ref == 'refs/heads/preview'
         run: |
           mkdir -p /tmp/log && swiftc -swift-version 5 iphone/VideoClip.swift iphone/test/main.swift -o /tmp/cliptest > /tmp/log/clip.txt 2>&1 && (/tmp/cliptest iphone/test/up.mp4 >> /tmp/log/clip.txt 2>&1 || true)
+          mkdir -p /tmp/aac && cp iphone/AacFile.swift /tmp/aac/ && cp iphone/test/aac.swift /tmp/aac/main.swift && (swiftc -swift-version 5 /tmp/aac/*.swift -o /tmp/aactest && /tmp/aactest iphone/test/frag.m4a) >> /tmp/log/clip.txt 2>&1 || true
           cat /tmp/log/clip.txt; cd /tmp/log && git init -q -b build-log-clip-${{ matrix.mac }} && git add clip.txt
           git -c user.name=build -c user.email=build@users.noreply.github.com commit -qm "${{ github.sha }}"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" build-log-clip-${{ matrix.mac }}
@@ -137,19 +151,19 @@ jobs:
           set -euo pipefail
           mkdir -p out/Payload
           cp -R build/ios/iphoneos/Runner.app out/Payload/
-          cd out && zip -qry "Zanebot-${{ steps.ver.outputs.v }}-${{ github.run_number }}.ipa" Payload && rm -rf Payload
-          cp Zanebot-*.ipa Zanebot.ipa && ls -la   # one name that never changes: the download button of zanebot.online
+          cd out && zip -qry "Zanora-${{ steps.ver.outputs.v }}-${{ github.run_number }}.ipa" Payload && rm -rf Payload
+          cp Zanora-*.ipa Zanebot.ipa && ls -la   # one name that never changes: the download button of zanebot.online
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         continue-on-error: true   # only a spare copy: a full artifact storage must not stop the release
         with:
           name: zanebot-ipa-${{ matrix.mac }}
-          path: out/Zanebot-*.ipa
+          path: out/Zanora-*.ipa
 
       - name: Hand over the test .ipa   # for the owner to try: no release
         if: github.ref == 'refs/heads/preview'
         run: |
-          mkdir /tmp/t && cp out/Zanebot-*.ipa /tmp/t/ && cd /tmp/t && git init -q -b test-ipa-${{ matrix.mac }} && git add -A
+          mkdir /tmp/t && cp out/Zanora-*.ipa /tmp/t/ && cd /tmp/t && git init -q -b test-ipa-${{ matrix.mac }} && git add -A
           git -c user.name=build -c user.email=build@users.noreply.github.com commit -qm "test ${{ github.sha }}"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" test-ipa-${{ matrix.mac }}
 
@@ -159,7 +173,7 @@ jobs:
         with:
           tag_name: ios-v${{ steps.ver.outputs.v }}-${{ github.run_number }}
           target_commitish: ${{ github.sha }}
-          name: Zanebot for iPhone ${{ steps.ver.outputs.v }} (${{ github.run_number }})
+          name: Zanora for iPhone ${{ steps.ver.outputs.v }} (${{ github.run_number }})
           files: out/*.ipa
 
       # What went wrong can be read on the branches "build-log-..." (nothing secret is in it)

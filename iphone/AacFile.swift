@@ -1,0 +1,113 @@
+import Foundation
+
+/// YouTube gives a song as pieces of an MP4 file that the iPhone's sound engine cannot open. The sound inside is ordinary AAC:
+/// here it is taken out of the pieces and written as an .aac file (ADTS). Nothing is decoded, so it takes a moment only.
+enum AacFile {
+  enum Bad: Error { case notSound }
+
+  /// Returns the number of AAC packets written. Throws when the file is something else.
+  @discardableResult
+  static func make(from: URL, to: URL) throws -> Int {
+    let d = try Data(contentsOf: from, options: .mappedIfSafe)
+    return try d.withUnsafeBytes { (p: UnsafeRawBufferPointer) -> Int in try pack(p, to) }
+  }
+
+  private static func u32(_ p: UnsafeRawBufferPointer, _ i: Int) -> Int {
+    guard i >= 0, i + 4 <= p.count else { return 0 }
+    return Int(p[i]) << 24 | Int(p[i + 1]) << 16 | Int(p[i + 2]) << 8 | Int(p[i + 3])
+  }
+
+  /// The boxes between two places: name, where its content starts, where it ends, where the box itself starts.
+  private static func boxes(_ p: UnsafeRawBufferPointer, _ from: Int, _ to: Int) -> [(String, Int, Int, Int)] {
+    var out: [(String, Int, Int, Int)] = [], i = from
+    while i + 8 <= min(to, p.count) {
+      var n = u32(p, i), head = 8
+      if n == 1 { n = u32(p, i + 8) << 32 | u32(p, i + 12); head = 16 }
+      if n == 0 { n = to - i }
+      if n < head || i + n > p.count { break }
+      out.append((String(bytes: p[(i + 4)..<(i + 8)], encoding: .isoLatin1) ?? "", i + head, i + n, i))
+      i += n
+    }
+    return out
+  }
+
+  private static func find(_ p: UnsafeRawBufferPointer, _ path: [String], _ from: Int, _ to: Int) -> (Int, Int)? {
+    var a = from, b = to
+    for name in path {
+      guard let x = boxes(p, a, b).first(where: { $0.0 == name }) else { return nil }
+      a = x.1; b = x.2
+    }
+    return (a, b)
+  }
+
+  private static func pack(_ p: UnsafeRawBufferPointer, _ to: URL) throws -> Int {
+    let top = boxes(p, 0, p.count)
+    guard let moov = top.first(where: { $0.0 == "moov" }), let stsd = find(p, ["trak", "mdia", "minf", "stbl", "stsd"], moov.1, moov.2) else { throw Bad.notSound }
+    // stsd: 8 bytes, then the entry: 8 bytes of box, 28 bytes about the sound, then the boxes in it
+    let entry = stsd.0 + 8
+    guard entry + 36 < stsd.1, String(bytes: p[(entry + 4)..<(entry + 8)], encoding: .isoLatin1) == "mp4a", let esds = boxes(p, entry + 36, stsd.1).first(where: { $0.0 == "esds" }) else { throw Bad.notSound }
+    // the two bytes that say which kind of AAC: they come after the mark 05
+    var i = esds.1 + 4, conf = -1
+    func size() -> Int {
+      var n = 0
+      for _ in 0..<4 { let b = Int(p[i]); i += 1; n = n << 7 | (b & 0x7F); if b & 0x80 == 0 { break } }
+      return n
+    }
+    while i + 2 < esds.2 {
+      let tag = p[i]; i += 1
+      let n = size()
+      if tag == 3 { i += 3 } else if tag == 4 { i += 13 } else if tag == 5 { conf = i; break } else { i += n }
+    }
+    guard conf > 0, conf + 2 <= esds.2 else { throw Bad.notSound }
+    var kind = Int(p[conf]) >> 3
+    let rate = (Int(p[conf]) & 7) << 1 | Int(p[conf + 1]) >> 7, chans = Int(p[conf + 1]) >> 3 & 15
+    if kind == 5 || kind == 29 { kind = 2 } // the finer kinds have ordinary AAC inside
+    guard (1...4).contains(kind), rate < 13, (1...2).contains(chans) else { throw Bad.notSound }
+
+    var usual = 0 // the size of a packet when a piece does not say it
+    if let mvex = find(p, ["mvex", "trex"], moov.1, moov.2) { usual = u32(p, mvex.0 + 16) }
+    var out = Data(capacity: p.count + p.count / 40), count = 0
+    func packet(_ at: Int, _ n: Int) {
+      guard n > 0, at >= 0, at + n <= p.count, n + 7 < 8192 else { return }
+      let all = n + 7
+      out.append(contentsOf: [0xFF, 0xF1, UInt8((kind - 1) << 6 | rate << 2 | chans >> 2), UInt8((chans & 3) << 6 | all >> 11), UInt8(all >> 3 & 0xFF), UInt8((all & 7) << 5 | 0x1F), 0xFC])
+      out.append(contentsOf: p[at..<(at + n)])
+      count += 1
+    }
+
+    let pieces = top.filter { $0.0 == "moof" }
+    for m in pieces {
+      for t in boxes(p, m.1, m.2) where t.0 == "traf" {
+        let inside = boxes(p, t.1, t.2)
+        var each = usual, base = m.3
+        if let h = inside.first(where: { $0.0 == "tfhd" }) {
+          let f = u32(p, h.1) & 0xFFFFFF
+          var k = h.1 + 8
+          if f & 1 != 0 { base = u32(p, k) << 32 | u32(p, k + 4); k += 8 }
+          if f & 2 != 0 { k += 4 }
+          if f & 8 != 0 { k += 4 }
+          if f & 0x10 != 0 { each = u32(p, k) }
+        }
+        var at = m.2 + 8 // without a mark the sound starts right after this box
+        for r in inside where r.0 == "trun" {
+          let f = u32(p, r.1) & 0xFFFFFF, n = u32(p, r.1 + 4)
+          var k = r.1 + 8
+          if f & 1 != 0 { at = base + Int(Int32(bitPattern: UInt32(truncatingIfNeeded: u32(p, k)))); k += 4 }
+          if f & 4 != 0 { k += 4 }
+          for _ in 0..<min(n, 1_000_000) {
+            if f & 0x100 != 0 { k += 4 }
+            var s = each
+            if f & 0x200 != 0 { s = u32(p, k); k += 4 }
+            if f & 0x400 != 0 { k += 4 }
+            if f & 0x800 != 0 { k += 4 }
+            packet(at, s)
+            at += s
+          }
+        }
+      }
+    }
+    guard count > 20 else { throw Bad.notSound } // not made of pieces: the engine opens the file itself
+    try out.write(to: to, options: .atomic)
+    return count
+  }
+}

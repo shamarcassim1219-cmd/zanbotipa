@@ -1,0 +1,571 @@
+import AVFoundation
+import Flutter
+import MediaPlayer
+import Network
+import UIKit
+
+/// The music of the iPhone: the same channels as MusicService.kt on Android, so the pages are the same. The address of a song is
+/// looked up in Dart (ios_sound.dart), the whole song is kept in the app's cache, and the phone's own sound engine plays it: that is
+/// how it goes on with the screen off, and how the sounds (bass, 8D, speed) and the mixing of two songs work.
+final class ZaneMusic: NSObject, FlutterStreamHandler {
+  private static var shared: ZaneMusic?
+
+  static func register(with registrar: FlutterPluginRegistrar) {
+    let me = ZaneMusic(FlutterMethodChannel(name: "zane/music/find", binaryMessenger: registrar.messenger()))
+    shared = me
+    FlutterMethodChannel(name: "zane/music", binaryMessenger: registrar.messenger()).setMethodCallHandler { me.call($0, $1) }
+    FlutterEventChannel(name: "zane/music/events", binaryMessenger: registrar.messenger()).setStreamHandler(me)
+  }
+
+  /// One of the two players: while one song ends the other one already starts.
+  private final class Deck {
+    let node = AVAudioPlayerNode(), pace = AVAudioUnitTimePitch(), cut = AVAudioUnitEQ(numberOfBands: 1), out = AVAudioMixerNode()
+    var file: AVAudioFile?
+    var id = ""
+    var turn = 0            // goes up with every start: the end of an older start is not listened to
+    var from: Double = 0    // seconds: where this start began
+    var held: Double = 0    // seconds: the place while it does not play
+    var length: Double { file.map { Double($0.length) / $0.processingFormat.sampleRate } ?? 0 }
+    var now: Double {
+      if node.isPlaying, let t = node.lastRenderTime, t.isSampleTimeValid, let p = node.playerTime(forNodeTime: t) {
+        held = min(max(0, from + Double(max(0, p.sampleTime)) / p.sampleRate), max(length, 0.1))
+      }
+      return held
+    }
+  }
+
+  private let find: FlutterMethodChannel
+  private var engine = AVAudioEngine()
+  private var decks = [Deck(), Deck()]
+  private var bus = AVAudioMixerNode(), eq = AVAudioUnitEQ(numberOfBands: 6), hall = AVAudioUnitReverb(), round = AVAudioMixerNode()
+  private var built = false
+  private var d = 0                          // the deck of the song that plays
+  private var songs: [[String: Any]] = []
+  private var at = 0, loop = 0
+  private var want = false, loading = false, ended = false
+  private var mixing = false, mixFrom = 0.0, mixFor = 0.0
+  private var fx: [String: Any] = [:]
+  private var angle = 0.0
+  private var sink: FlutterEventSink?
+  private var timer: Timer?, beats = 0
+  private var asked: [String: [(URL?, String) -> Void]] = [:]
+  private var cover: (String, MPMediaItemArtwork)?
+  private let work = DispatchQueue(label: "zane.music")
+  private let net = NWPathMonitor()
+  private var paid = false                   // mobile data
+  private lazy var folder: URL = {
+    let u = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("zane-music", isDirectory: true)
+    try? FileManager.default.createDirectory(at: u, withIntermediateDirectories: true)
+    return u
+  }()
+
+  init(_ find: FlutterMethodChannel) {
+    self.find = find
+    super.init()
+    net.pathUpdateHandler = { [weak self] p in DispatchQueue.main.async { self?.paid = p.isExpensive } }
+    net.start(queue: DispatchQueue(label: "zane.music.net"))
+    let c = NotificationCenter.default
+    c.addObserver(self, selector: #selector(interrupted(_:)), name: AVAudioSession.interruptionNotification, object: nil)
+    c.addObserver(self, selector: #selector(route(_:)), name: AVAudioSession.routeChangeNotification, object: nil)
+    c.addObserver(self, selector: #selector(changed(_:)), name: .AVAudioEngineConfigurationChange, object: nil)
+    c.addObserver(self, selector: #selector(reset), name: AVAudioSession.mediaServicesWereResetNotification, object: nil)
+    buttons()
+  }
+
+  // MARK: - from the pages
+
+  func onListen(withArguments arguments: Any?, eventSink events: @escaping FlutterEventSink) -> FlutterError? {
+    sink = events
+    send()
+    return nil
+  }
+
+  func onCancel(withArguments arguments: Any?) -> FlutterError? {
+    sink = nil
+    return nil
+  }
+
+  private func call(_ c: FlutterMethodCall, _ result: @escaping FlutterResult) {
+    let a = c.arguments as? [String: Any] ?? [:]
+    let list = a["songs"] as? [[String: Any]] ?? []
+    func int(_ k: String, _ or: Int) -> Int { (a[k] as? NSNumber)?.intValue ?? or }
+    switch c.method {
+    case "set":
+      songs = list
+      loop = loop == 2 ? 2 : loop
+      open(min(max(0, int("at", 0)), max(0, list.count - 1)), at: Double(int("pos", 0)) / 1000, play: a["play"] as? Bool ?? true)
+    case "play":
+      if ended { open(0, at: 0, play: true) } else if decks[d].file == nil || decks[d].id != id { open(at, at: decks[d].id == id ? decks[d].held : 0, play: true) } else { want = true; go() }
+    case "pause": hold()
+    case "seek": seek(Double(int("ms", 0)) / 1000)
+    case "jump": open(min(max(0, int("at", 0)), max(0, songs.count - 1)), at: 0, play: true)
+    case "add":
+      let i = min(max(0, int("at", songs.count)), songs.count)
+      songs.insert(contentsOf: list, at: i)
+      ahead()
+    case "tail":
+      songs = Array(songs.prefix(at + 1)) + list
+      ahead()
+    case "remove":
+      let i = int("at", -1)
+      if i > at, i < songs.count { songs.remove(at: i) }
+      ahead()
+    case "repeat": loop = int("mode", 0)
+    case "sound":
+      fx = a
+      sound()
+    case "stop":
+      hold()
+      songs = []
+    case "state":
+      var s = state()
+      s["songs"] = songs
+      return result(s)
+    case "localAsk": return result(false)
+    case "local": return result([])
+    case "cacheSize":
+      work.async { let n = self.kept().reduce(0) { $0 + $1.2 }; DispatchQueue.main.async { result(n) } }
+      return
+    case "cacheClear":
+      let now = id
+      work.async { for (u, _, _) in self.kept() where !u.lastPathComponent.hasPrefix(now.isEmpty ? "-" : now) { try? FileManager.default.removeItem(at: u) }; DispatchQueue.main.async { result(true) } }
+      return
+    default: return result(FlutterMethodNotImplemented)
+    }
+    result(true)
+    send()
+  }
+
+  private var id: String { at < songs.count ? songs[at]["id"] as? String ?? "" : "" }
+
+  private func state() -> [String: Any] {
+    let k = decks[d], here = k.id == id
+    let ms = (at < songs.count ? (songs[at]["ms"] as? NSNumber)?.intValue : 0) ?? 0
+    return ["at": at, "id": id, "count": songs.count, "play": want && !ended, "load": want && loading, "end": ended,
+            "pos": here && !loading ? Int(k.now * 1000) : 0, "dur": here && k.file != nil ? Int(k.length * 1000) : ms, "repeat": loop]
+  }
+
+  private func send(_ more: [String: Any] = [:]) {
+    sink?(state().merging(more) { $1 })
+    lockScreen()
+  }
+
+  // MARK: - playing
+
+  private func open(_ i: Int, at sec: Double, play: Bool) {
+    guard i < songs.count else { return }
+    stopMix()
+    at = i
+    want = play
+    ended = false
+    loading = true
+    decks[d].turn += 1
+    decks[d].node.stop()
+    decks[d].file = nil
+    decks[d].held = sec
+    let song = id
+    decks[d].id = song
+    if play { _ = start() } // the sound stays open while the song comes, so that the phone does not put the app to sleep
+    beat()
+    file(song) { [weak self] url, why in
+      guard let self, self.id == song, self.loading else { return }
+      self.loading = false
+      guard let url, let f = try? AVAudioFile(forReading: url), f.length > 0 else {
+        if let url { try? FileManager.default.removeItem(at: url) }
+        self.want = false
+        self.send(["err": url == nil ? why : "song"])
+        return
+      }
+      self.put(f, song, self.decks[self.d], sec)
+      if self.want { self.go() }
+      self.ahead()
+      self.send()
+    }
+  }
+
+  private func put(_ f: AVAudioFile, _ song: String, _ k: Deck, _ sec: Double) {
+    build()
+    k.turn += 1
+    k.node.stop()
+    k.file = f
+    k.id = song
+    engine.disconnectNodeOutput(k.node)
+    engine.disconnectNodeOutput(k.pace)
+    engine.connect(k.node, to: k.pace, format: f.processingFormat)
+    engine.connect(k.pace, to: k.cut, format: f.processingFormat)
+    engine.disconnectNodeOutput(k.cut)
+    engine.connect(k.cut, to: k.out, format: f.processingFormat)
+    place(k, sec)
+  }
+
+  /// From this second on, to the end.
+  private func place(_ k: Deck, _ sec: Double) {
+    guard let f = k.file else { return }
+    k.turn += 1
+    k.node.stop()
+    let rate = f.processingFormat.sampleRate, first = AVAudioFramePosition(max(0, min(sec, k.length - 0.2)) * rate)
+    k.from = Double(first) / rate
+    k.held = k.from
+    let turn = k.turn
+    let rest = AVAudioFrameCount(max(1, f.length - first))
+    k.node.scheduleSegment(f, startingFrame: first, frameCount: rest, at: nil, completionCallbackType: .dataPlayedBack) { [weak self, weak k] _ in
+      DispatchQueue.main.async {
+        guard let self, let k, k.turn == turn else { return }
+        if k === self.decks[self.d] { self.over() }
+      }
+    }
+  }
+
+  private func go() {
+    guard want, decks[d].file != nil, start() else { return }
+    decks[d].node.play()
+    beat()
+    send()
+  }
+
+  private func hold() {
+    want = false
+    stopMix()
+    let k = decks[d]
+    _ = k.now
+    k.node.pause()
+    if built { engine.pause() }
+    beat()
+  }
+
+  private func seek(_ sec: Double) {
+    stopMix()
+    ended = false
+    let k = decks[d]
+    guard k.file != nil, k.id == id else { return k.held = sec }
+    place(k, sec)
+    if want { go() }
+  }
+
+  /// The song is over.
+  private func over() {
+    if mixing { return }
+    if loop == 2 { place(decks[d], 0); return go() }
+    if at + 1 < songs.count { return open(at + 1, at: 0, play: want) }
+    if loop == 1, !songs.isEmpty { return open(0, at: 0, play: want) }
+    ended = true
+    want = false
+    engine.pause()
+    beat()
+    send()
+  }
+
+  /// The next song is fetched while this one plays: then there is no gap, also with the screen off.
+  private func ahead() {
+    guard !loading, !songs.isEmpty else { return }
+    let i = at + 1 < songs.count ? at + 1 : (loop == 1 ? 0 : -1)
+    guard i >= 0, let next = songs[i]["id"] as? String, next != id else { return }
+    file(next) { _, _ in }
+  }
+
+  // MARK: - two songs together
+
+  private func stopMix() {
+    let o = decks[1 - d]
+    o.turn += 1
+    if built { o.node.stop() }
+    o.file = nil
+    o.cut.bands[0].bypass = true
+    o.out.outputVolume = 1
+    decks[d].out.outputVolume = 1
+    decks[d].cut.bands[0].bypass = true
+    mixing = false
+  }
+
+  private func mixStep() {
+    let kind = fx["mix"] as? String ?? "off"
+    if mixing {
+      let x = min(1, (CACurrentMediaTime() - mixFrom) / mixFor)
+      decks[d].out.outputVolume = Float(sin(x * .pi / 2)) // both together stay equally loud
+      decks[1 - d].out.outputVolume = Float(cos(x * .pi / 2))
+      if kind == "auto", x > 0.35 { decks[1 - d].cut.bands[0].bypass = false } // the song that goes loses its bass
+      if x >= 1 { stopMix() }
+      return
+    }
+    guard kind != "off", want, !loading, let f = decks[d].file, f.length > 0 else { return }
+    let k = decks[d], long = k.length
+    if long < 40 { return k.out.outputVolume = 1 }
+    let left = (long - k.now) / Double(k.pace.rate)
+    if kind == "fade" { return k.out.outputVolume = Float(min(1, max(0.04, min(left, k.now) / 3))) }
+    guard loop != 2, at + 1 < songs.count, let next = songs[at + 1]["id"] as? String else { return }
+    let set = Double((fx["secs"] as? NSNumber)?.intValue ?? 6), secs = kind == "auto" ? max(8, set) : set
+    guard left <= secs, left > 1, let u = have(next), let g = try? AVAudioFile(forReading: u), g.length > 0 else { return }
+    // the song that ends stays in its player, the next one starts in the other
+    d = 1 - d
+    at += 1
+    mixing = true
+    mixFrom = CACurrentMediaTime()
+    mixFor = max(1.5, min(secs, left))
+    decks[d].out.outputVolume = 0
+    put(g, next, decks[d], 0)
+    decks[d].node.play()
+    ahead()
+    send()
+  }
+
+  // MARK: - the engine
+
+  private func build() {
+    if built { return }
+    built = true
+    let f = AVAudioFormat(standardFormatWithSampleRate: 44100, channels: 2)!
+    for n in [bus, eq, hall, round] as [AVAudioNode] { engine.attach(n) }
+    for k in decks {
+      for n in [k.node, k.pace, k.cut, k.out] as [AVAudioNode] { engine.attach(n) }
+      k.cut.bands[0].filterType = .highPass
+      k.cut.bands[0].frequency = 260
+      k.cut.bands[0].bypass = true
+      engine.connect(k.node, to: k.pace, format: f)
+      engine.connect(k.pace, to: k.cut, format: f)
+      engine.connect(k.cut, to: k.out, format: f)
+      engine.connect(k.out, to: bus, fromBus: 0, toBus: bus.nextAvailableInputBus, format: f)
+    }
+    engine.connect(bus, to: eq, format: f)
+    engine.connect(eq, to: hall, format: f)
+    engine.connect(hall, to: round, format: f)
+    engine.connect(round, to: engine.mainMixerNode, format: f)
+    hall.loadFactoryPreset(.largeHall)
+    hall.wetDryMix = 0
+    for (i, hz) in [60, 230, 910, 3600, 14000].enumerated() {
+      eq.bands[i].filterType = .parametric
+      eq.bands[i].frequency = Float(hz)
+      eq.bands[i].bandwidth = 1.5
+    }
+    eq.bands[5].filterType = .lowShelf
+    eq.bands[5].frequency = 110
+    sound()
+  }
+
+  private func start() -> Bool {
+    build()
+    if engine.isRunning { return true }
+    let s = AVAudioSession.sharedInstance()
+    do {
+      try s.setCategory(.playback, mode: .default, options: [])
+      try s.setActive(true)
+      try engine.start()
+      return true
+    } catch { return false }
+  }
+
+  private func sound() {
+    guard built else { return }
+    func f(_ k: String, _ or: Float) -> Float { (fx[k] as? NSNumber)?.floatValue ?? or }
+    let on = fx["on"] as? Bool ?? false, l = fx["eq"] as? [NSNumber] ?? []
+    var top: Float = 0
+    for i in 0..<5 {
+      let g = on && i < l.count ? min(12, max(-12, l[i].floatValue)) : 0
+      eq.bands[i].gain = g
+      eq.bands[i].bypass = abs(g) < 0.1
+      top = max(top, g)
+    }
+    let bass = on ? min(12, max(0, f("bass", 0))) : 0
+    eq.bands[5].gain = bass
+    eq.bands[5].bypass = bass < 0.1
+    eq.globalGain = -max(top, bass * 0.7) * 0.6 // louder bands must not make the whole song break up
+    hall.wetDryMix = on ? min(1, max(0, f("reverb", 0))) * 55 : 0
+    for k in decks {
+      k.pace.rate = on ? min(2, max(0.5, f("speed", 1))) : 1
+      k.pace.pitch = on ? 1200 * log2(min(2, max(0.5, f("pitch", 1)))) : 0
+      k.pace.bypass = k.pace.rate == 1 && k.pace.pitch == 0
+    }
+    if !(on && fx["orbit"] as? Bool ?? false) { round.pan = 0; round.outputVolume = 1 }
+    if (fx["mix"] as? String ?? "off") == "off", !mixing { decks[d].out.outputVolume = 1 }
+    beat()
+  }
+
+  /// The clock: tells the pages the time once a second, and moves the sound round the head and from one song to the next.
+  private func beat() {
+    if !want { timer?.invalidate(); timer = nil; return }
+    if timer != nil { return }
+    let t = Timer(timeInterval: 0.04, repeats: true) { [weak self] _ in self?.tick() }
+    RunLoop.main.add(t, forMode: .common)
+    timer = t
+  }
+
+  private func tick() {
+    beats += 1
+    if fx["on"] as? Bool ?? false, fx["orbit"] as? Bool ?? false {
+      angle += 2 * .pi * ((fx["rpm"] as? NSNumber)?.doubleValue ?? 8) / 60 * 0.04
+      if angle > 2 * .pi { angle -= 2 * .pi }
+      round.pan = Float(sin(angle) * 0.92)
+      round.outputVolume = Float(0.9 + 0.1 * cos(angle)) // a little weaker behind the head
+    }
+    mixStep()
+    if beats % 25 == 0 {
+      sink?(state())
+      if want, !loading, !ended, built, !engine.isRunning, start() { place(decks[d], decks[d].held); decks[d].node.play() }
+    }
+  }
+
+  // MARK: - the songs
+
+  private func have(_ song: String) -> URL? {
+    guard !song.isEmpty, song.range(of: "^[A-Za-z0-9_-]{11}$", options: .regularExpression) != nil else { return nil }
+    for e in ["aac", "m4a"] {
+      let u = folder.appendingPathComponent(song + "." + e)
+      if FileManager.default.fileExists(atPath: u.path) { return u }
+    }
+    return nil
+  }
+
+  private func file(_ song: String, _ then: @escaping (URL?, String) -> Void) {
+    guard song.range(of: "^[A-Za-z0-9_-]{11}$", options: .regularExpression) != nil else { return then(nil, "song") }
+    if let u = have(song) {
+      try? FileManager.default.setAttributes([.modificationDate: Date()], ofItemAtPath: u.path) // used now: it stays longest
+      return DispatchQueue.main.async { then(u, "") }
+    }
+    asked[song, default: []].append(then)
+    if asked[song]!.count > 1 { return }
+    let got = folder.appendingPathComponent(song + ".part")
+    let low = (fx[paid ? "mobile" : "wifi"] as? String ?? "high") == "low"
+    find.invokeMethod("find", arguments: ["id": song, "path": got.path, "low": low]) { [weak self] r in
+      guard let self else { return }
+      func done(_ u: URL?, _ why: String) {
+        for f in self.asked.removeValue(forKey: song) ?? [] { f(u, why) }
+      }
+      guard r as? Bool == true else {
+        try? FileManager.default.removeItem(at: got)
+        return done(nil, (r as? FlutterError)?.code == "net" ? "net" : "song")
+      }
+      self.work.async {
+        let aac = self.folder.appendingPathComponent(song + ".aac"), plain = self.folder.appendingPathComponent(song + ".m4a")
+        var out: URL?
+        if (try? AacFile.make(from: got, to: aac)) != nil {
+          out = aac
+          try? FileManager.default.removeItem(at: got)
+        } else if (try? FileManager.default.moveItem(at: got, to: plain)) != nil {
+          out = plain
+        }
+        self.tidy()
+        DispatchQueue.main.async { done(out, "song") }
+      }
+    }
+  }
+
+  private func kept() -> [(URL, Date, Int)] {
+    let l = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.contentModificationDateKey, .fileSizeKey])) ?? []
+    return l.map { u in
+      let v = try? u.resourceValues(forKeys: [.contentModificationDateKey, .fileSizeKey])
+      return (u, v?.contentModificationDate ?? .distantPast, v?.fileSize ?? 0)
+    }
+  }
+
+  /// At most 250 MB: the songs that were not heard for the longest time go.
+  private func tidy() {
+    var all = kept().sorted { $0.1 < $1.1 }, sum = all.reduce(0) { $0 + $1.2 }
+    while sum > 250 << 20, all.count > 3 {
+      let x = all.removeFirst()
+      sum -= x.2
+      try? FileManager.default.removeItem(at: x.0)
+    }
+  }
+
+  // MARK: - the phone
+
+  private func buttons() {
+    let c = MPRemoteCommandCenter.shared()
+    func on(_ b: MPRemoteCommand, _ f: @escaping (ZaneMusic) -> Void) {
+      b.addTarget { [weak self] _ in
+        guard let self, !self.songs.isEmpty else { return .noSuchContent }
+        f(self)
+        self.send()
+        return .success
+      }
+    }
+    on(c.playCommand) { $0.press(true) }
+    on(c.pauseCommand) { $0.press(false) }
+    on(c.togglePlayPauseCommand) { $0.press(!$0.want) }
+    on(c.nextTrackCommand) { if $0.at + 1 < $0.songs.count { $0.open($0.at + 1, at: 0, play: true) } else if $0.loop == 1 { $0.open(0, at: 0, play: true) } }
+    on(c.previousTrackCommand) { if $0.decks[$0.d].now > 4 || $0.at == 0 { $0.seek(0) } else { $0.open($0.at - 1, at: 0, play: true) } }
+    c.changePlaybackPositionCommand.addTarget { [weak self] e in
+      guard let self, let e = e as? MPChangePlaybackPositionCommandEvent else { return .commandFailed }
+      self.seek(e.positionTime)
+      self.send()
+      return .success
+    }
+  }
+
+  private func press(_ on: Bool) {
+    if !on { return hold() }
+    if ended { return open(0, at: 0, play: true) }
+    if decks[d].file == nil { return open(at, at: decks[d].held, play: true) }
+    want = true
+    go()
+  }
+
+  private func lockScreen() {
+    guard at < songs.count else { MPNowPlayingInfoCenter.default().nowPlayingInfo = nil; return }
+    let s = songs[at], st = state(), song = id
+    var i: [String: Any] = [
+      MPMediaItemPropertyTitle: s["title"] as? String ?? "", MPMediaItemPropertyArtist: s["artist"] as? String ?? "",
+      MPMediaItemPropertyPlaybackDuration: Double(st["dur"] as? Int ?? 0) / 1000, MPNowPlayingInfoPropertyElapsedPlaybackTime: Double(st["pos"] as? Int ?? 0) / 1000,
+      MPNowPlayingInfoPropertyPlaybackRate: want && !loading ? Double(decks[d].pace.rate) : 0,
+    ]
+    if let c = cover, c.0 == song { i[MPMediaItemPropertyArtwork] = c.1 }
+    MPNowPlayingInfoCenter.default().nowPlayingInfo = i
+    MPNowPlayingInfoCenter.default().playbackState = want ? .playing : .paused
+    guard cover?.0 != song, let a = s["art"] as? String, a.hasPrefix("https://"), let u = URL(string: a), wanted != song else { return }
+    wanted = song
+    URLSession.shared.dataTask(with: u) { [weak self] data, _, _ in
+      guard let data, let img = UIImage(data: data) else { return }
+      DispatchQueue.main.async {
+        guard let self, self.id == song else { return }
+        self.cover = (song, MPMediaItemArtwork(boundsSize: img.size) { _ in img })
+        self.lockScreen()
+      }
+    }.resume()
+  }
+  private var wanted = ""
+
+  private var before = false // it played when the call came
+  @objc private func interrupted(_ n: Notification) {
+    let i = n.userInfo ?? [:], kind = AVAudioSession.InterruptionType(rawValue: i[AVAudioSessionInterruptionTypeKey] as? UInt ?? 0)
+    DispatchQueue.main.async {
+      if kind == .began {
+        self.before = self.want
+        if self.want { self.hold(); self.send() }
+      } else if self.before, AVAudioSession.InterruptionOptions(rawValue: i[AVAudioSessionInterruptionOptionKey] as? UInt ?? 0).contains(.shouldResume) {
+        self.press(true)
+        self.send()
+      }
+    }
+  }
+
+  /// The earphones are pulled out: it stops.
+  @objc private func route(_ n: Notification) {
+    guard AVAudioSession.RouteChangeReason(rawValue: n.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt ?? 0) == .oldDeviceUnavailable else { return }
+    DispatchQueue.main.async { if self.want { self.hold(); self.send() } }
+  }
+
+  /// Other earphones or a loudspeaker: the engine has stopped by itself and goes on from the same place.
+  @objc private func changed(_ n: Notification) {
+    DispatchQueue.main.async {
+      guard (n.object as? AVAudioEngine) === self.engine, self.want, !self.loading, self.decks[self.d].file != nil else { return }
+      let sec = self.decks[self.d].held
+      self.stopMix()
+      self.place(self.decks[self.d], sec)
+      self.go()
+    }
+  }
+
+  @objc private func reset() {
+    DispatchQueue.main.async {
+      let on = self.want, sec = self.decks[self.d].held
+      self.engine = AVAudioEngine()
+      self.decks = [Deck(), Deck()]
+      self.bus = AVAudioMixerNode()
+      self.eq = AVAudioUnitEQ(numberOfBands: 6)
+      self.hall = AVAudioUnitReverb()
+      self.round = AVAudioMixerNode()
+      self.built = false
+      self.mixing = false
+      if !self.songs.isEmpty { self.open(self.at, at: sec, play: on) }
+    }
+  }
+}
