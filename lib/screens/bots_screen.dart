@@ -590,7 +590,17 @@ class _BotsScreenState extends State<BotsScreen> {
   List<Widget> _codeView() => [
         VCard(
           child: Column(children: [
-            Text(tr('enterCode'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+            Row(children: [
+              const SizedBox(width: 44),
+              Expanded(child: Text(tr('enterCode'), textAlign: TextAlign.center, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700))),
+              TextButton(
+                onPressed: _editing ? null : _editNumber,
+                style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 10), minimumSize: Size.zero, tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+                child: _editing
+                    ? SizedBox(width: 15, height: 15, child: CircularProgressIndicator(strokeWidth: 2, color: VC.green))
+                    : Text(tx('Edit'), style: TextStyle(color: VC.green, fontWeight: FontWeight.w700)),
+              ),
+            ]),
             const SizedBox(height: 14),
             InkWell(
               onTap: () {
@@ -624,13 +634,6 @@ class _BotsScreenState extends State<BotsScreen> {
             Divider(height: 1, color: VC.line),
             const SizedBox(height: 10),
             Text('+${BotApi.I.number}', style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700)),
-            TextButton.icon(
-              onPressed: _editing ? null : _editNumber,
-              icon: _editing
-                  ? SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: VC.green))
-                  : const Icon(Icons.edit_rounded, size: 18),
-              label: Text(tx('Wrong number? Change it')),
-            ),
           ]),
         ),
       ];
@@ -669,17 +672,18 @@ class _BotsScreenState extends State<BotsScreen> {
           child: _BotTile(
             index: 0,
             icon: Icons.chat_rounded,
-            pro: true,
-            proOn: _mine('wa'),
+            pro: _pro || AccountApi.I.isPro,
+            proOn: true,
             title: 'WhatsApp',
             logo: _logo('wa'),
             locked: !_on('wa'),
             sub: !_on('wa') ? tr('notAvailableNow') : linked ? tx('Settings, chats, commands and tools') : tr('linkTitle'),
             colors: const [Color(0xFF1FA67A), Color(0xFF0E6B52)],
+            bg: 'assets/boxes/box_wa.png',
             onTap: () => _box('wa', 'WhatsApp', () {
               if (linked) {
-                // not in this phone's package (or the plan has ended): locked, with the packages that have it
-                _planEnded ? _locked('wa') : openIfAllowed(context, 'wa', () => _openPage(const WhatsAppManagePage()));
+                // linking needs no plan: the Pro tools inside show their own lock
+                _planEnded ? _locked('wa') : _openPage(const WhatsAppManagePage());
               } else {
                 setState(() => _showLink = true);
               }
@@ -699,6 +703,7 @@ class _BotsScreenState extends State<BotsScreen> {
             locked: !_on('tg'),
             sub: !_on('tg') ? tr('notAvailableNow') : tx('Chats and commands'),
             colors: const [Color(0xFF37B3EB), Color(0xFF1B78B5)],
+            bg: 'assets/boxes/box_tg.png',
             onTap: () => _box('tg', 'Telegram', () {
               // already set up: always opens, so a bot or an account can be removed after the package ended too
               if (BotApi.I.tgLinked || BotApi.I.tguToken.isNotEmpty) {
@@ -717,36 +722,17 @@ class _BotsScreenState extends State<BotsScreen> {
     ];
   }
 
-  /// Zen Chat: shown when it is switched on in Shamar (or for its testers).
-  Widget _zenBox() => Material(
-        color: Colors.transparent,
-        child: Ink(
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(colors: [Color(0xFF7A6BF0), Color(0xFF4B3FB8)], begin: Alignment.topLeft, end: Alignment.bottomRight),
-            borderRadius: BorderRadius.circular(24),
-          ),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(24),
-            onTap: () => _openPage(const ZenChatPage()),
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Row(children: [
-                Container(width: 46, height: 46, decoration: BoxDecoration(color: Colors.white.withAlpha(48), shape: BoxShape.circle), child: const Icon(Icons.groups_rounded, color: Colors.white, size: 27)),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    const Text('Zen Chat', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
-                    const SizedBox(height: 2),
-                    ValueListenableBuilder<int>(
-                      valueListenable: Zen.online,
-                      builder: (_, n, __) => Text(n > 0 ? tx('{n} here now', {'n': '$n'}) : tx('Talk with everybody on Zanebot'), style: const TextStyle(color: Colors.white, fontSize: 13)),
-                    ),
-                  ]),
-                ),
-                const Icon(Icons.chevron_right_rounded, color: Colors.white),
-              ]),
-            ),
-          ),
+  /// Zen Chat: the same box as the two above. Shown when it is switched on in Shamar (or for its testers).
+  Widget _zenBox() => ValueListenableBuilder<int>(
+        valueListenable: Zen.online,
+        builder: (_, n, __) => _BotTile(
+          index: 2,
+          icon: Icons.groups_rounded,
+          title: 'Zen Chat',
+          sub: n > 0 ? tx('{n} here now', {'n': '$n'}) : tx('Talk with everybody'),
+          colors: const [Color(0xFF7A6BF0), Color(0xFF4B3FB8)],
+          bg: 'assets/boxes/box_zen.png',
+          onTap: () => _openPage(const ZenChatPage()),
         ),
       );
 
@@ -775,8 +761,9 @@ class _BotTile extends StatefulWidget {
   final bool proOn;
   final bool needPlan; // not in this phone's package: shows a small lock
   final String? logo; // the admin's own picture instead of the icon
+  final String? bg; // a scene drawn behind the tile, over its colour
   final VoidCallback onTap;
-  const _BotTile({required this.index, required this.icon, required this.title, required this.sub, required this.colors, required this.onTap, this.locked = false, this.pro = false, this.proOn = false, this.needPlan = false, this.logo});
+  const _BotTile({required this.index, required this.icon, required this.title, required this.sub, required this.colors, required this.onTap, this.locked = false, this.pro = false, this.proOn = false, this.needPlan = false, this.logo, this.bg});
   @override
   State<_BotTile> createState() => _BotTileState();
 }
@@ -803,19 +790,37 @@ class _BotTileState extends State<_BotTile> {
               opacity: widget.locked ? 0.7 : 1,
               child: Container(
                 height: 178,
-                padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
                   gradient: LinearGradient(colors: widget.colors, begin: Alignment.topLeft, end: Alignment.bottomRight),
                   borderRadius: BorderRadius.circular(24),
                   boxShadow: [BoxShadow(color: widget.colors.last.withAlpha(70), blurRadius: 18, offset: const Offset(0, 8))],
                 ),
-                child: Stack(children: [
-                  Positioned(
-                    right: -26,
-                    bottom: -26,
-                    child: Icon(widget.icon, size: 110, color: Colors.white.withAlpha(30)),
-                  ),
-                  Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(24),
+                  child: Stack(children: [
+                  if (widget.bg != null) ...[
+                    Positioned.fill(child: Image.asset(widget.bg!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
+                    Positioned.fill(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [widget.colors.first.withAlpha(95), Colors.transparent, widget.colors.last.withAlpha(205)],
+                            stops: const [0, 0.38, 1],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ] else
+                    Positioned(
+                      right: -26,
+                      bottom: -26,
+                      child: Icon(widget.icon, size: 110, color: Colors.white.withAlpha(30)),
+                    ),
+                  Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Row(children: [
                       Container(
                         width: 46,
@@ -841,7 +846,9 @@ class _BotTileState extends State<_BotTile> {
                     const SizedBox(height: 2),
                     Text(widget.sub, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white70, fontSize: 12.5, height: 1.25)),
                   ]),
+                  ),
                 ]),
+                ),
               ),
             ),
           ),

@@ -189,13 +189,13 @@ class SettingsScreen extends StatelessWidget {
               const SizedBox(height: 18),
               SectionLabel(tr('help')),
               _Group(rows: [
-                _Row(Icons.support_agent_rounded, VC.green, tx('Contact us'), tx('Live chat, email and reports'), () => _open(context, const ContactScreen()),
+                _Row(Icons.support_agent_rounded, VC.green, tx('Contact us'), '', () => _open(context, const ContactScreen()),
                     badge: SupportUnread.I.value + SupportUnread.I.reports),
               ]),
               const SizedBox(height: 18),
               SectionLabel(tr('about')),
               _Group(rows: [
-                _Row(Icons.info_rounded, VC.logo, tr('aboutTitle'), tx('Who we are and what we do'), () => _open(context, const AboutScreen())),
+                _Row(Icons.info_rounded, VC.logo, tr('aboutTitle'), '', () => _open(context, const AboutScreen())),
                 if (isIos)
                   _Row(Icons.system_update_rounded, VC.green, tx('Check for updates'), '', () => _open(context, IphoneUpdatePage(updater: appUpdater))),
                 _Row(Icons.policy_rounded, const Color(0xFFE5484D), tr('refundPolicy'), '', () => _open(context, const RefundScreen())),
@@ -349,7 +349,7 @@ class _AccountHeaderState extends State<_AccountHeader> with WidgetsBindingObser
   Widget _card(BuildContext context) {
     final left = _left();
     final pro = BotApi.I.proCached || AccountApi.I.isPro;
-    final parts = [for (final b in packageBots) if (BotApi.I.feats.contains(b.$1)) b.$2].join(' + '); // a package: its bots
+    final parts = [for (final b in packageBots) if (b.$1 != 'wa' && BotApi.I.feats.contains(b.$1)) b.$2].join(' + '); // a package: its bots
     return VCard(
       child: Row(children: [
         Container(

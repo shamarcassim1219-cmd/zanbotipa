@@ -25,6 +25,8 @@ import 'bots_screen.dart';
 import 'settings_screen.dart';
 import 'support_screen.dart';
 import 'wallet_screen.dart';
+import 'whats_new.dart';
+import 'zen_chat.dart';
 
 /// The app: two tabs (Bots, Settings). Follows the admin's switches (app stop, ban, parts turned off) while open.
 class Shell extends StatefulWidget {
@@ -70,10 +72,13 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver, SingleTicker
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       LoginAsks.I.start(Navigator.of(context));
       appUpdater.probe(force: true);
+      // used before this start = the app was updated, not newly installed (_joinInvite sets it on the first start)
+      final updated = (await SharedPreferences.getInstance()).getBool('inviteChecked') ?? false;
       if (mounted) await askPromoCodeIfNew(context); // a new account: "do you have a promo code?", once
       await _handleRoute();
       await _handleShare();
       _joinInvite();
+      if (mounted && (ModalRoute.of(context)?.isCurrent ?? false)) await showWhatsNew(context, updated: updated);
       // December Season Offer card (December only, nothing is given before the tap)
       await Future.delayed(const Duration(milliseconds: 1200));
       if (mounted) await showGiftIfAvailable(context);
@@ -95,7 +100,9 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver, SingleTicker
     }
     // back to the main screen first, so the target is what the person sees
     Navigator.of(context).popUntil((x) => x.isFirst);
-    if (r == 'support') {
+    if (r == 'zen' || r.startsWith('zen:')) {
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => ZenChatPage(open: r!.length > 4 ? r.substring(4) : '')));
+    } else if (r == 'support') {
       Navigator.of(context).push(MaterialPageRoute(builder: (_) => const HelpChatScreen()));
     } else if (r == 'wallet') {
       Navigator.of(context).push(MaterialPageRoute(builder: (_) => const WalletScreen()));
