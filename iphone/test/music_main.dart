@@ -65,7 +65,25 @@ Future<void> _run(void Function(Object) say) async {
   say('kept ${await m.cacheSize()}');
   // a song that comes slowly: its beginning plays, the rest comes 6 s later
   final frag = File('${Directory.systemTemp.path}/frag.m4a').readAsBytesSync();
+  final calls = <String, int>{};
   IosSound.fake = (id, to, head) async {
+    final n = calls[id] = (calls[id] ?? 0) + 1;
+    if (id == 'testvpn0001') throw const SongRefused('Sign in to confirm you are not a bot');
+    if (id == 'testnet0001') { // the line is gone two times, then it is back
+      if (n < 3) throw const SocketException('no line');
+      await to.writeAsBytes(frag, flush: true);
+      return true;
+    }
+    if (id == 'testslow004') { // the line breaks in the middle of the song
+      if (n == 1) {
+        await to.writeAsBytes(frag.sublist(0, frag.length ~/ 2), flush: true);
+        await head(30000);
+        await Future<void>.delayed(const Duration(seconds: 3));
+        throw const SocketException('cut off');
+      }
+      await to.writeAsBytes(frag, flush: true);
+      return true;
+    }
     if (!id.startsWith('testslow')) return false;
     final cut = frag.length * 5 ~/ 10;
     await to.writeAsBytes(frag.sublist(0, cut), flush: true);
@@ -86,6 +104,15 @@ Future<void> _run(void Function(Object) say) async {
   say('== slow song: the rest never comes');
   await m.play([song('testslow003'), song('testsong001')]);
   await wait(12);
+  say('== no line at first: starts by itself');
+  await m.play([song('testnet0001'), song('testsong001')]);
+  await wait(7);
+  say('== the line breaks in the middle: goes on past 15 s without a stop');
+  await m.play([song('testslow004'), song('testsong001')]);
+  await wait(11);
+  say('== a VPN server that is refused');
+  await m.play([song('testvpn0001'), song('testsong001')]);
+  await wait(3);
   say('== the net');
   try {
     final l = await MusicApi.songs('bathiya santhush');

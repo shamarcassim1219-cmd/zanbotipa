@@ -113,7 +113,7 @@ jobs:
           mkdir -p "$BOX/Library/Caches/zane-music"; for i in 1 2 3; do cp iphone/test/song.aac "$BOX/Library/Caches/zane-music/testsong00$i.aac"; done
           mkdir -p "$BOX/tmp"; cp iphone/test/frag.m4a "$BOX/tmp/frag.m4a"
           xcrun simctl launch "$ID" "$BID" & 
-          for i in $(seq 1 80); do sleep 6; [ $i = 6 ] && xcrun simctl io "$ID" screenshot /tmp/shot/music.png; cp "$BOX/tmp/musictest.txt" /tmp/shot/music.txt 2>/dev/null || true; grep -q "s done" /tmp/shot/music.txt 2>/dev/null && break; done
+          for i in $(seq 1 95); do sleep 6; [ $i = 6 ] && xcrun simctl io "$ID" screenshot /tmp/shot/music.png; cp "$BOX/tmp/musictest.txt" /tmp/shot/music.txt 2>/dev/null || true; grep -q "s done" /tmp/shot/music.txt 2>/dev/null && break; done
           cat /tmp/shot/music.txt
           for f in ~/Library/Logs/DiagnosticReports/Runner*.ips; do [ -f "$f" ] && head -c 60000 "$f" > /tmp/shot/crash.txt; done; true
       - name: Keep what came out

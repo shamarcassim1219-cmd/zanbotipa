@@ -7,6 +7,14 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:youtube_explode_dart/youtube_explode_dart.dart';
 
+/// YouTube does not give songs to this internet address (a VPN server that very many people use).
+class SongRefused implements Exception {
+  final String why;
+  const SongRefused(this.why);
+  @override
+  String toString() => 'refused: $why';
+}
+
 /// Only in the iPhone app: finds the sound of a song and puts it in the app's cache, where ZaneMusic.swift plays it.
 /// On Android MusicStreams.kt (NewPipeExtractor) does this; YouTube is asked in the same way here.
 class IosSound {
@@ -31,7 +39,7 @@ class IosSound {
         return true;
       } catch (e) {
         _say('$id: $e');
-        throw PlatformException(code: _isNet(e) ? 'net' : 'song');
+        throw PlatformException(code: e is SongRefused ? 'vpn' : _isNet(e) ? 'net' : 'song');
       }
     });
   }
@@ -47,14 +55,14 @@ class IosSound {
   static const _version = '1.04', _model = 'RealityDevice17,1', _os = '26.6.0.23O770';
   static const _ua = 'com.google.visionos.youtube/$_version($_model; U; CPU visionOS 26_6_0 like Mac OS X; GB)';
   static final _http = HttpClient()
-    ..connectionTimeout = const Duration(seconds: 10)
+    ..connectionTimeout = const Duration(seconds: 15)
     ..idleTimeout = const Duration(seconds: 20)
     ..userAgent = null;
   static String _visitor = '';
   static DateTime _visitorAt = DateTime(2000);
 
   static Future<Map> _post(String url, Map<String, Object?> more) async {
-    final q = await _http.postUrl(Uri.parse(url)).timeout(const Duration(seconds: 12));
+    final q = await _http.postUrl(Uri.parse(url)).timeout(const Duration(seconds: 20));
     q.headers
       ..set('User-Agent', _ua)
       ..set('X-Goog-Api-Format-Version', '2')
@@ -71,8 +79,9 @@ class IosSound {
       },
       ...more,
     })));
-    final r = await q.close().timeout(const Duration(seconds: 15));
-    final t = await r.transform(utf8.decoder).join().timeout(const Duration(seconds: 15));
+    final r = await q.close().timeout(const Duration(seconds: 20));
+    final t = await r.transform(utf8.decoder).join().timeout(const Duration(seconds: 20));
+    if (r.statusCode == 403 || r.statusCode == 429) throw SongRefused('${r.statusCode}');
     if (r.statusCode != 200) throw HttpException('youtube ${r.statusCode}');
     return jsonDecode(t) as Map;
   }
@@ -91,6 +100,7 @@ class IosSound {
     final st = (j['playabilityStatus'] as Map?) ?? const {};
     if (st['status'] != 'OK') {
       _visitor = ''; // a new one next time
+      if (st['status'] == 'LOGIN_REQUIRED' && '${st['reason']}'.contains('bot')) throw SongRefused('${st['reason']}');
       throw StateError('${st['status']} ${st['reason'] ?? ''}');
     }
     if ((j['videoDetails'] as Map?)?['videoId'] != id) throw StateError('another song');
@@ -107,25 +117,25 @@ class IosSound {
   static Future<Uint8List> _piece(Uri u, int from, int to) async {
     for (var go = 0;; go++) {
       try {
-        final q = await _http.getUrl(u).timeout(const Duration(seconds: 12));
+        final q = await _http.getUrl(u).timeout(const Duration(seconds: 20));
         q.headers
           ..set('User-Agent', _ua)
           ..set('Accept-Encoding', 'identity')
           ..set('Range', 'bytes=$from-$to');
-        final r = await q.close().timeout(const Duration(seconds: 12));
+        final r = await q.close().timeout(const Duration(seconds: 20));
         if (r.statusCode != 206 && !(r.statusCode == 200 && from == 0)) {
           unawaited(r.drain<void>().catchError((_) {}));
           throw HttpException('sound ${r.statusCode}');
         }
         final b = BytesBuilder(copy: false);
-        await for (final x in r.timeout(const Duration(seconds: 12))) {
+        await for (final x in r.timeout(const Duration(seconds: 20))) {
           b.add(x);
         }
         if (b.length < to - from + 1) throw const SocketException('cut off');
         return b.takeBytes();
       } catch (e) {
-        if (go >= 2 || (e is HttpException && e.message.startsWith('sound 4'))) rethrow;
-        await Future<void>.delayed(Duration(milliseconds: 400 * (go + 1)));
+        if (go >= 4 || (e is HttpException && e.message.startsWith('sound 4'))) rethrow;
+        await Future<void>.delayed(Duration(milliseconds: 500 * (go + 1)));
       }
     }
   }
@@ -134,7 +144,7 @@ class IosSound {
 
   static Future<void> _get(String id, File to, bool low, Future<void> Function(int ms) head) async {
     Object? why;
-    for (var go = 0; go < 2; go++) {
+    for (var go = 0; go < 3; go++) {
       try {
         final (u, size, ms) = await _find(id, low);
         if (size < 20000) throw StateError('no size');
@@ -161,6 +171,7 @@ class IosSound {
         why = e;
         _say('$id try ${go + 1}: $e');
         if (e is SocketException && '$e'.contains('Failed host lookup')) break; // no internet
+        if (e is SongRefused && go > 0) break; // asked again once, as somebody new
       }
     }
     if (why != null && _isNet(why)) throw why;
