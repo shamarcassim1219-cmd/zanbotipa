@@ -4831,7 +4831,9 @@ class _StoryStore {
         _all.remove(o);
         _size.remove(o);
       }
-    }, onError: (_) => _all.remove(k));
+    }, onError: (_) {
+      _all.remove(k);
+    });
     return f;
   }
 
