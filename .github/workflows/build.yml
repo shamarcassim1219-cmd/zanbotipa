@@ -35,6 +35,8 @@ jobs:
   # Building is not enough: the app is opened on a pretend iPhone and must still be running after half a minute.
   # Nothing is built for release or published when it closes by itself.
   opens:
+    # [ipa]: the same code was opened in the run before, only the file is wanted
+    if: github.ref != 'refs/heads/preview' || !contains(github.event.head_commit.message, '[ipa]')
     runs-on: macos-15-intel   # macos-latest was often not available for 15 minutes and the check was cancelled
     timeout-minutes: 60
     steps:
@@ -42,7 +44,6 @@ jobs:
       - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
         with:
           channel: stable
-          cache: true
       - name: Build for the simulator
         run: |
           set -o pipefail
@@ -81,7 +82,7 @@ jobs:
 
   # the music player on a pretend iPhone; the .ipa does not wait for it
   song:
-    if: github.ref == 'refs/heads/preview'
+    if: github.ref == 'refs/heads/preview' && !contains(github.event.head_commit.message, '[ipa]')
     runs-on: macos-latest
     timeout-minutes: 50
     steps:
@@ -126,6 +127,7 @@ jobs:
   # GitHub is sometimes short of one kind of Mac, so both kinds are asked. They make the same .ipa.
   build:
     needs: [check, opens]
+    if: ${{ (github.ref == 'refs/heads/preview' && !cancelled() && needs.check.result == 'success' && needs.opens.result != 'failure') || success() }}
     strategy:
       fail-fast: false
       matrix:
