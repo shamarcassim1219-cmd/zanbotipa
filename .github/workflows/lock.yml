@@ -1,0 +1,68 @@
+name: Songs with the screen off
+
+# Push to the branch "lock": only this test, nothing is built for release.
+on:
+  push:
+    branches: [lock]
+
+permissions:
+  contents: write
+
+jobs:
+  # songs with the screen off, before and after the repair, and pictures of the pages
+  lock:
+    strategy:
+      fail-fast: false
+      matrix:
+        mac: [macos-latest, macos-15-intel, macos-15]
+    runs-on: ${{ matrix.mac }}
+    timeout-minutes: 70
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
+        with:
+          channel: stable
+          cache: true
+      - name: Build
+        run: |
+          set -o pipefail; mkdir -p /tmp/shot
+          X=$(ls -d /Applications/Xcode_*.app | grep -viE 'beta|_rc|release_candidate' | sort -V | tail -1)
+          sudo xcode-select -s "$X/Contents/Developer" && xcodebuild -version
+          flutter create --org com.shamar --project-name videosaver --platforms ios . > /dev/null
+          rm -rf test
+          python3 iphone/setup.py
+          cp iphone/test/lock_main.dart lib/lock_main.dart
+          flutter pub get
+          flutter build ios --simulator --debug -t lib/lock_main.dart 2>&1 | tee /tmp/shot/build.txt
+      - name: Play
+        timeout-minutes: 35
+        run: |
+          set -uo pipefail
+          ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([p['udid'] for k in sorted(d) if 'iOS' in k for p in d[k] if p['name'].startswith('iPhone')][-1])")
+          xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b | tail -1; date
+          APP=build/ios/iphonesimulator/Runner.app; BID=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' $APP/Info.plist)
+          xcrun simctl install "$ID" $APP
+          BOX=$(xcrun simctl get_app_container "$ID" "$BID" data)
+          mkdir -p "$BOX/Library/Caches/zane-music" "$BOX/tmp"; for i in 1 2 3; do cp iphone/test/song.aac "$BOX/Library/Caches/zane-music/testsong00$i.aac"; done
+          cp iphone/test/frag.m4a "$BOX/tmp/frag.m4a"
+          SIMCTL_CHILD_ZOLD=1 xcrun simctl launch "$ID" "$BID"
+          for i in $(seq 1 50); do sleep 3; grep -q "s done" "$BOX/tmp/lock-old.txt" 2>/dev/null && break; done
+          xcrun simctl terminate "$ID" "$BID"; sleep 2
+          xcrun simctl launch "$ID" "$BID"
+          B=0; F=0; T=-1
+          for i in $(seq 1 360); do
+            sleep 2; L="$BOX/tmp/lock-new.txt"
+            if [ $B = 0 ] && grep -q "== BACK" "$L" 2>/dev/null; then B=1; sleep 4; xcrun simctl launch "$ID" com.apple.Preferences; sleep 3; xcrun simctl io "$ID" screenshot /tmp/shot/back.png; fi
+            if [ $F = 0 ] && grep -q "== FRONT" "$L" 2>/dev/null; then F=1; xcrun simctl launch "$ID" "$BID"; fi
+            N=$(grep -c "TOUR " "$L" 2>/dev/null || true); N=${N:-0}
+            if [ "$N" -gt $((T + 1)) ]; then T=$((N - 1)); xcrun simctl io "$ID" screenshot /tmp/shot/tour$T.png; fi
+            grep -q "s done" "$L" 2>/dev/null && break
+          done
+          cp "$BOX"/tmp/lock-*.txt /tmp/shot/; cat /tmp/shot/lock-*.txt
+          for f in ~/Library/Logs/DiagnosticReports/Runner*.ips; do [ -f "$f" ] && head -c 60000 "$f" > /tmp/shot/crash.txt; done; true
+      - name: Keep what came out
+        if: always()
+        run: |
+          mkdir -p /tmp/shot && cd /tmp/shot && echo "${{ github.sha }}" > sha.txt && git init -q -b build-log-lock-${{ matrix.mac }} && git add .
+          git -c user.name=build -c user.email=build@users.noreply.github.com commit -qm "${{ github.sha }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" build-log-lock-${{ matrix.mac }}
