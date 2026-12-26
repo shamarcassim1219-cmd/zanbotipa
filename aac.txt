@@ -1,0 +1,5 @@
+AAC packets 1293 rate 44100.0 channels 2 seconds 30.023401360544216
+AAC at 20 s: 44100 frames, loudest 0.08862462, 440 Hz (440 is right)
+UNEVEN caf seconds 100.03156462585034, true 100.0
+UNEVEN caf read 100.03156462585034
+UNEVEN aac (the old way) seconds 100.03156462585034

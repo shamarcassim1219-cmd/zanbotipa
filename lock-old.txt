@@ -1,0 +1,27 @@
+begin
+6s == plays
+9s at 0 play true load false pos 2005 | piece 480 runs true back false saved 0
+11s at 0 play true load false pos 4010 | piece 480 runs true back false saved 0
+13s at 0 play true load false pos 6026 | piece 480 runs true back false saved 0
+13s {back: false, rate: 48000.0, saved: 0, piece: 480, first: AVAudioMixerNode 1156, AVAudioUnitEQ 1156, AVAudioUnitReverb 1156, AVAudioMixerNode 1156, AVAudioPlayerNode 1156, AVAudioUnitTimePitch 1156, AVAudioUnitEQ 1156, AVAudioMixerNode 1156, AVAudioPlayerNode 1156, AVAudioUnitTimePitch 1156, AVAudioUnitEQ 1156, AVAudioMixerNode 1156, max: 3776 3776 3776 3776 3776 3776 3776 3776 3776 3776 3776 3776, runs: true}
+13s == big pieces, as with the screen off
+15s at 0 play true load false pos 8042 | piece 4096 runs true back false saved 0
+17s at 0 play true load false pos 10058 | piece 4096 runs true back false saved 0
+19s at 0 play true load false pos 12063 | piece 4096 runs true back false saved 0
+21s at 0 play true load false pos 14069 | piece 4096 runs true back false saved 0
+24s at 0 play true load false pos 16063 | piece 4096 runs true back false saved 0
+26s at 0 play true load false pos 18069 | piece 4096 runs true back false saved 0
+28s at 0 play true load false pos 20074 | piece 4096 runs true back false saved 0
+30s at 0 play true load false pos 22090 | piece 4096 runs true back false saved 0
+30s {max: 3776 3776 3776 3776 3776 3776 3776 3776 3776 3776 3776 3776, saved: 0, rate: 48000.0, runs: true, back: false, piece: 4096, first: AVAudioMixerNode 1156, AVAudioUnitEQ 1156, AVAudioUnitReverb 1156, AVAudioMixerNode 1156, AVAudioPlayerNode 1156, AVAudioUnitTimePitch 1156, AVAudioUnitEQ 1156, AVAudioMixerNode 1156, AVAudioPlayerNode 1156, AVAudioUnitTimePitch 1156, AVAudioUnitEQ 1156, AVAudioMixerNode 1156}
+30s == big pieces, 1.22 times faster
+32s at 0 play true load false pos 24558 | piece 4096 runs true back false saved 0
+34s at 0 play true load false pos 27004 | piece 4096 runs true back false saved 0
+36s at 0 play true load false pos 29452 | piece 4096 runs true back false saved 0
+38s at 0 play true load false pos 31900 | piece 4096 runs true back false saved 0
+40s at 0 play true load false pos 34348 | piece 4096 runs true back false saved 0
+40s == big pieces, 8D
+42s at 0 play true load false pos 36370 | piece 4096 runs true back false saved 0
+44s at 0 play true load false pos 38376 | piece 4096 runs true back false saved 0
+46s at 0 play true load false pos 40381 | piece 4096 runs true back false saved 0
+46s done
