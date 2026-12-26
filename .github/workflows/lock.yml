@@ -30,7 +30,8 @@ jobs:
           sudo xcode-select -s "$X/Contents/Developer" && xcodebuild -version
           flutter create --org com.shamar --project-name videosaver --platforms ios . > /dev/null
           rm -rf test
-          python3 iphone/setup.py
+          ZTEST=1 python3 iphone/setup.py
+          mkdir -p /tmp/aac && cp iphone/AacFile.swift /tmp/aac/ && cp iphone/test/aac.swift /tmp/aac/main.swift && (swiftc -swift-version 5 /tmp/aac/*.swift -o /tmp/aactest && /tmp/aactest iphone/test/frag.m4a iphone/test/uneven.m4a iphone/test/uneven.aac 100) > /tmp/shot/aac.txt 2>&1 || true
           cp iphone/test/lock_main.dart lib/lock_main.dart
           flutter pub get
           flutter build ios --simulator --debug -t lib/lock_main.dart 2>&1 | tee /tmp/shot/build.txt
@@ -43,11 +44,12 @@ jobs:
           APP=build/ios/iphonesimulator/Runner.app; BID=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' $APP/Info.plist)
           xcrun simctl install "$ID" $APP
           BOX=$(xcrun simctl get_app_container "$ID" "$BID" data)
-          mkdir -p "$BOX/Library/Caches/zane-music" "$BOX/tmp"; for i in 1 2 3; do cp iphone/test/song.aac "$BOX/Library/Caches/zane-music/testsong00$i.aac"; done
-          cp iphone/test/frag.m4a "$BOX/tmp/frag.m4a"
-          SIMCTL_CHILD_ZOLD=1 xcrun simctl launch "$ID" "$BID"
+          mkdir -p "$BOX/Library/Caches/zane-music" "$BOX/tmp"; for i in 1 2 3; do cp iphone/test/song.m4a "$BOX/Library/Caches/zane-music/testsong00$i.m4a"; done
+          cp iphone/test/frag.m4a iphone/test/uneven.m4a "$BOX/tmp/"
+          touch "$BOX/tmp/old"
+          xcrun simctl launch "$ID" "$BID"
           for i in $(seq 1 50); do sleep 3; grep -q "s done" "$BOX/tmp/lock-old.txt" 2>/dev/null && break; done
-          xcrun simctl terminate "$ID" "$BID"; sleep 2
+          xcrun simctl terminate "$ID" "$BID"; sleep 2; rm "$BOX/tmp/old"
           xcrun simctl launch "$ID" "$BID"
           B=0; F=0; T=-1
           for i in $(seq 1 360); do

@@ -3,6 +3,7 @@
 The Swift code goes into AppDelegate.swift itself, so the Xcode project file needs no change.
 """
 import json
+import os
 import pathlib
 import plistlib
 import re
@@ -11,6 +12,8 @@ import shutil
 root = pathlib.Path(__file__).resolve().parent.parent
 runner = root / "ios" / "Runner"
 ours = "\n".join((root / "iphone" / f).read_text() for f in ("ZaneNative.swift", "VideoClip.swift", "AacFile.swift", "ZaneMusic.swift"))
+if os.environ.get("ZTEST"):  # only for the test on the pretend iPhone
+    ours = ours.replace("#if DEBUG", "#if true")
 
 # --- AppDelegate: register our channels next to the plugins ---
 f = runner / "AppDelegate.swift"

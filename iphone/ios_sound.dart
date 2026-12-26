@@ -144,15 +144,19 @@ class IosSound {
 
   static Future<void> _get(String id, File to, bool low, Future<void> Function(int ms) head) async {
     Object? why;
-    for (var go = 0; go < 3; go++) {
+    var at = 0, whole = 0; // after a fault it goes on where it was
+    for (var go = 0; go < 4; go++) {
+      final was = at;
       try {
         final (u, size, ms) = await _find(id, low);
         if (size < 20000) throw StateError('no size');
-        final f = await to.open(mode: FileMode.write);
+        if (size != whole) at = 0;
+        whole = size;
+        final f = await to.open(mode: at == 0 ? FileMode.write : FileMode.append);
         try {
-          var at = 0;
           Future<Uint8List> ask(int from) => _piece(u, from, min(size, from + (from == 0 ? _first : _next)) - 1);
-          var now = ask(0);
+          if (at > 0) await f.setPosition(at);
+          var now = ask(at);
           while (at < size) {
             final b = await now;
             final next = at + b.length;
@@ -160,6 +164,7 @@ class IosSound {
               now = ask(next)..ignore(); // the one after is on its way while this one is written
             }
             await f.writeFrom(b);
+            await f.flush();
             if (at == 0 && next < size) unawaited(head(ms));
             at = next;
           }
@@ -169,9 +174,11 @@ class IosSound {
         return;
       } catch (e) {
         why = e;
+        if (at > was) go = 0; // it came further: that counts as a new start
         _say('$id try ${go + 1}: $e');
         if (e is SocketException && '$e'.contains('Failed host lookup')) break; // no internet
         if (e is SongRefused && go > 0) break; // asked again once, as somebody new
+        if (e is StateError) break; // this song is not given this way: asking again does not help
       }
     }
     if (why != null && _isNet(why)) throw why;

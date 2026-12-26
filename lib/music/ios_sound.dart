@@ -172,6 +172,7 @@ class IosSound {
         _say('$id try ${go + 1}: $e');
         if (e is SocketException && '$e'.contains('Failed host lookup')) break; // no internet
         if (e is SongRefused && go > 0) break; // asked again once, as somebody new
+        if (e is StateError) break; // this song is not given this way: asking again does not help
       }
     }
     if (why != null && _isNet(why)) throw why;

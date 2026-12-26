@@ -15,7 +15,7 @@ import 'package:videosaver/music/music_page.dart';
 import 'package:videosaver/music/taste.dart';
 
 void main() {
-  final old = Platform.environment['ZOLD'] == '1';
+  final old = File('${Directory.systemTemp.path}/old').existsSync();
   final log = File('${Directory.systemTemp.path}/${old ? 'lock-old' : 'lock-new'}.txt')..writeAsStringSync('begin\n');
   final since = Stopwatch()..start();
   void say(Object t) => log.writeAsStringSync('${since.elapsed.inSeconds}s $t\n', mode: FileMode.append, flush: true);
@@ -70,7 +70,19 @@ Future<void> _run(void Function(Object) say, bool old) async {
   if (old) return say('done');
 
   final frag = File('${Directory.systemTemp.path}/frag.m4a').readAsBytesSync();
+  final uneven = File('${Directory.systemTemp.path}/uneven.m4a').readAsBytesSync(), tries = <String, int>{};
   IosSound.fake = (id, to, head) async {
+    if (id == 'testuneven1') {
+      await to.writeAsBytes(uneven, flush: true);
+      return true;
+    }
+    if (id == 'testbroken1') { // YouTube breaks off in the middle, twice, with something that is not the line
+      final n = tries[id] = (tries[id] ?? 0) + 1;
+      await to.writeAsBytes(n < 3 ? frag.sublist(0, frag.length ~/ 2) : frag, flush: true);
+      if (n == 1) await head(30000);
+      if (n < 3) throw StateError('refused in the middle');
+      return true;
+    }
     if (!id.startsWith('testslow')) return false;
     final cut = frag.length ~/ 2;
     await to.writeAsBytes(frag.sublist(0, cut), flush: true);
@@ -79,6 +91,23 @@ Future<void> _run(void Function(Object) say, bool old) async {
     await to.writeAsBytes(frag.sublist(cut), mode: FileMode.append, flush: true);
     return true;
   };
+  say('== iOS stops the sound: the same song goes on, not the next one');
+  await m.play(three);
+  await wait(4);
+  await probe({'cut': true});
+  await wait(3);
+  await probe({'cut': true});
+  await wait(3);
+  say('== breaks off in the middle: it is not left for the next one');
+  await m.play([song('testbroken1'), song('testsong001')]);
+  await wait(18);
+  say('== loud and silent parts: 100 s long');
+  await m.play([song('testuneven1'), song('testsong001')]);
+  await wait(2);
+  await m.seek(60000);
+  await wait(3);
+  await m.seek(92000);
+  await wait(6);
   say('== BACK: another app is in front, one song after the other');
   await m.play([song('testsong001'), song('testslow001'), song('testsong002'), song('testsong003')]);
   await m.seek(35000);

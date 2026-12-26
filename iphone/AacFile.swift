@@ -1,7 +1,8 @@
 import Foundation
 
 /// YouTube gives a song as pieces of an MP4 file that the iPhone's sound engine cannot open. The sound inside is ordinary AAC:
-/// here it is taken out of the pieces and written as an .aac file (ADTS). Nothing is decoded, so it takes a moment only.
+/// here it is taken out of the pieces and written as a .caf file, which has the size of every packet in it: so the iPhone knows exactly how
+/// long the song is. (Of a plain .aac file it only guesses that, and a song could end in the middle.) Nothing is decoded: it takes a moment only.
 enum AacFile {
   enum Bad: Error { case notSound }
 
@@ -59,19 +60,21 @@ enum AacFile {
       if tag == 3 { i += 3 } else if tag == 4 { i += 13 } else if tag == 5 { conf = i; break } else { i += n }
     }
     guard conf > 0, conf + 2 <= esds.2 else { throw Bad.notSound }
-    var kind = Int(p[conf]) >> 3
-    let rate = (Int(p[conf]) & 7) << 1 | Int(p[conf + 1]) >> 7, chans = Int(p[conf + 1]) >> 3 & 15
-    if kind == 5 || kind == 29 { kind = 2 } // the finer kinds have ordinary AAC inside
-    guard (1...4).contains(kind), rate < 13, (1...2).contains(chans) else { throw Bad.notSound }
+    let kind = Int(p[conf]) >> 3
+    var rate = (Int(p[conf]) & 7) << 1 | Int(p[conf + 1]) >> 7, chans = Int(p[conf + 1]) >> 3 & 15
+    let fine = kind == 5 || kind == 29 // these kinds play twice as many frames, at twice the rate
+    if fine { guard conf + 3 <= esds.2 else { throw Bad.notSound }; rate = (Int(p[conf + 1]) & 7) << 1 | Int(p[conf + 2]) >> 7 }
+    let rates: [Double] = [96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000, 7350]
+    guard fine || kind == 2, rate < 13, (1...2).contains(chans) else { throw Bad.notSound }
 
     var usual = 0 // the size of a packet when a piece does not say it
     if let mvex = find(p, ["mvex", "trex"], moov.1, moov.2) { usual = u32(p, mvex.0 + 16) }
-    var out = Data(capacity: p.count + p.count / 40), count = 0
+    var sound = Data(capacity: p.count), sizes = Data(), count = 0
     func packet(_ at: Int, _ n: Int) {
-      guard n > 0, at >= 0, at + n <= p.count, n + 7 < 8192 else { return }
-      let all = n + 7
-      out.append(contentsOf: [0xFF, 0xF1, UInt8((kind - 1) << 6 | rate << 2 | chans >> 2), UInt8((chans & 3) << 6 | all >> 11), UInt8(all >> 3 & 0xFF), UInt8((all & 7) << 5 | 0x1F), 0xFC])
-      out.append(contentsOf: p[at..<(at + n)])
+      guard n > 0, n < 1 << 14, at >= 0, at + n <= p.count else { return }
+      if n > 127 { sizes.append(UInt8(n >> 7 | 0x80)) }
+      sizes.append(UInt8(n & 0x7F))
+      sound.append(contentsOf: p[at..<(at + n)])
       count += 1
     }
 
@@ -107,6 +110,23 @@ enum AacFile {
       }
     }
     guard count > 20 else { throw Bad.notSound } // not made of pieces: the engine opens the file itself
+    let frames = fine ? 2048 : 1024
+    var out = Data(capacity: sound.count + sizes.count + 256)
+    func num<T: FixedWidthInteger>(_ x: T) { withUnsafeBytes(of: x.bigEndian) { out.append(contentsOf: $0) } }
+    func box(_ name: String, _ n: Int) { out.append(contentsOf: name.utf8); num(Int64(n)) }
+    out.append(contentsOf: "caff".utf8); num(UInt16(1)); num(UInt16(0))
+    box("desc", 32)
+    num(rates[rate].bitPattern)
+    out.append(contentsOf: (kind == 29 ? "aacp" : fine ? "aach" : "aac ").utf8)
+    num(UInt32(0)); num(UInt32(0)); num(UInt32(frames)); num(UInt32(kind == 29 ? 2 : chans)); num(UInt32(0))
+    box("kuki", esds.2 - esds.1 - 4)
+    out.append(contentsOf: p[(esds.1 + 4)..<esds.2])
+    box("pakt", 24 + sizes.count)
+    num(Int64(count)); num(Int64(count * frames)); num(Int32(0)); num(Int32(0))
+    out.append(sizes)
+    box("data", 4 + sound.count)
+    num(UInt32(0))
+    out.append(sound)
     try out.write(to: to, options: .atomic)
     return count
   }
