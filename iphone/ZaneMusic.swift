@@ -70,8 +70,12 @@ final class ZaneMusic: NSObject, FlutterStreamHandler {
     let u = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("zane-music", isDirectory: true)
     try? FileManager.default.createDirectory(at: u, withIntermediateDirectories: true)
     for f in (try? FileManager.default.contentsOfDirectory(at: u, includingPropertiesForKeys: nil)) ?? [] where f.lastPathComponent.contains(".part") || f.pathExtension == "aac" { try? FileManager.default.removeItem(at: f) }
+    // some ways to sign the app lock its files as soon as the phone is locked: then a song could not be read any further with the screen off
+    Self.open(u)
+    for f in (try? FileManager.default.contentsOfDirectory(at: u, includingPropertiesForKeys: nil)) ?? [] { Self.open(f) }
     return u
   }()
+  private static func open(_ u: URL) { try? FileManager.default.setAttributes([.protectionKey: FileProtectionType.none], ofItemAtPath: u.path) }
 
   init(_ find: FlutterMethodChannel) {
     self.find = find
@@ -253,7 +257,9 @@ final class ZaneMusic: NSObject, FlutterStreamHandler {
     guard loading, let long = heads[song], decks[d].id == song, decks[d].file == nil else { return }
     let part = folder.appendingPathComponent(song + ".part"), aac = folder.appendingPathComponent(song + ".part.caf")
     work.async {
-      let f = (try? AacFile.make(from: part, to: aac)) == nil ? nil : try? AVAudioFile(forReading: aac)
+      let made = (try? AacFile.make(from: part, to: aac)) != nil
+      if made { Self.open(aac) }
+      let f = made ? try? AVAudioFile(forReading: aac) : nil
       DispatchQueue.main.async {
         let k = self.decks[self.d]
         guard let f, self.id == song, k.id == song, self.loading, k.file == nil else { return }
@@ -637,6 +643,7 @@ final class ZaneMusic: NSObject, FlutterStreamHandler {
         } else if (try? FileManager.default.moveItem(at: got, to: plain)) != nil {
           out = plain
         }
+        if let out { Self.open(out) }
         self.tidy()
         DispatchQueue.main.async { done(out, "song") }
       }
