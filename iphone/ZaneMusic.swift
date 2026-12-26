@@ -25,7 +25,10 @@ final class ZaneMusic: NSObject, FlutterStreamHandler {
     var turn = 0            // goes up with every start: the end of an older start is not listened to
     var from: Double = 0    // seconds: where this start began
     var held: Double = 0    // seconds: the place while it does not play
-    var length: Double { file.map { Double($0.length) / $0.processingFormat.sampleRate } ?? 0 }
+    var whole: Double = 0   // more than 0: only the beginning of the song is here, and this is how long all of it is
+    var broken = false      // the rest does not come
+    var here: Double { file.map { Double($0.length) / $0.processingFormat.sampleRate } ?? 0 }
+    var length: Double { whole > 0 ? max(whole, here) : here }
     var now: Double {
       if node.isPlaying, let t = node.lastRenderTime, t.isSampleTimeValid, let p = node.playerTime(forNodeTime: t) {
         held = min(max(0, from + Double(max(0, p.sampleTime)) / p.sampleRate), max(length, 0.1))
@@ -49,6 +52,7 @@ final class ZaneMusic: NSObject, FlutterStreamHandler {
   private var sink: FlutterEventSink?
   private var timer: Timer?, beats = 0
   private var asked: [String: [(URL?, String) -> Void]] = [:]
+  private var heads: [String: Double] = [:]  // songs whose beginning is here already, and how long they are
   private var cover: (String, MPMediaItemArtwork)?
   private let work = DispatchQueue(label: "zane.music")
   private let net = NWPathMonitor()
@@ -56,12 +60,20 @@ final class ZaneMusic: NSObject, FlutterStreamHandler {
   private lazy var folder: URL = {
     let u = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("zane-music", isDirectory: true)
     try? FileManager.default.createDirectory(at: u, withIntermediateDirectories: true)
+    for f in (try? FileManager.default.contentsOfDirectory(at: u, includingPropertiesForKeys: nil)) ?? [] where f.lastPathComponent.contains(".part") { try? FileManager.default.removeItem(at: f) }
     return u
   }()
 
   init(_ find: FlutterMethodChannel) {
     self.find = find
     super.init()
+    find.setMethodCallHandler { [weak self] c, result in
+      if c.method == "head", let self, let a = c.arguments as? [String: Any], let song = a["id"] as? String, self.asked[song] != nil {
+        self.heads[song] = max(1, ((a["ms"] as? NSNumber)?.doubleValue ?? 0) / 1000)
+        self.early()
+      }
+      result(nil)
+    }
     net.pathUpdateHandler = { [weak self] p in DispatchQueue.main.async { self?.paid = p.isExpensive } }
     net.start(queue: DispatchQueue(label: "zane.music.net"))
     let c = NotificationCenter.default
@@ -162,25 +174,75 @@ final class ZaneMusic: NSObject, FlutterStreamHandler {
     decks[d].turn += 1
     decks[d].node.stop()
     decks[d].file = nil
+    decks[d].whole = 0
+    decks[d].broken = false
     decks[d].held = sec
     let song = id
     decks[d].id = song
     if play { _ = start() } // the sound stays open while the song comes, so that the phone does not put the app to sleep
     beat()
     file(song) { [weak self] url, why in
-      guard let self, self.id == song, self.loading else { return }
-      self.loading = false
+      guard let self else { return }
+      let k = self.decks[self.d]
+      guard self.id == song, k.id == song, self.loading || k.whole > 0 else { return }
       guard let url, let f = try? AVAudioFile(forReading: url), f.length > 0 else {
         if let url { try? FileManager.default.removeItem(at: url) }
-        self.want = false
-        self.send(["err": url == nil ? why : "song"])
+        k.broken = true
+        if self.loading { self.fail(url == nil ? why : "song") } // else what is here plays to its end first
         return
       }
-      self.put(f, song, self.decks[self.d], sec)
-      if self.want { self.go() }
+      if self.loading {
+        self.loading = false
+        self.put(f, song, k, k.held)
+        if self.want { self.go() }
+      } else { self.rest(f, k) }
       self.ahead()
       self.send()
     }
+    early()
+  }
+
+  private func fail(_ why: String) {
+    loading = false
+    want = false
+    send(["err": why])
+  }
+
+  /// The beginning of the song is enough to start: the rest is put behind it when it comes.
+  private func early() {
+    let song = id
+    guard loading, let long = heads[song], decks[d].id == song, decks[d].file == nil else { return }
+    let part = folder.appendingPathComponent(song + ".part"), aac = folder.appendingPathComponent(song + ".part.aac")
+    work.async {
+      let f = (try? AacFile.make(from: part, to: aac)) == nil ? nil : try? AVAudioFile(forReading: aac)
+      DispatchQueue.main.async {
+        let k = self.decks[self.d]
+        guard let f, self.id == song, k.id == song, self.loading, k.file == nil else { return }
+        let has = Double(f.length) / f.processingFormat.sampleRate
+        guard has > 4, k.held < has - 3 else { return } // it starts at a later place: that waits for all of it
+        self.loading = false
+        self.put(f, song, k, k.held)
+        k.whole = max(long, has)
+        if self.want { self.go() }
+        self.send()
+      }
+    }
+  }
+
+  /// All of the song is here now, while its beginning plays.
+  private func rest(_ f: AVAudioFile, _ k: Deck) {
+    guard let old = k.file else { return }
+    let from = old.length
+    guard f.length > from, f.processingFormat == old.processingFormat else {
+      let sec = k.now
+      put(f, k.id, k, sec)
+      if want { go() }
+      return
+    }
+    k.turn += 1 // the end of the beginning is not the end of the song
+    listen(k, f, from)
+    k.file = f
+    k.whole = 0
   }
 
   private func put(_ f: AVAudioFile, _ song: String, _ k: Deck, _ sec: Double) {
@@ -188,6 +250,8 @@ final class ZaneMusic: NSObject, FlutterStreamHandler {
     k.turn += 1
     k.node.stop()
     k.file = f
+    k.whole = 0
+    k.broken = false
     k.id = song
     engine.disconnectNodeOutput(k.node)
     engine.disconnectNodeOutput(k.pace)
@@ -203,12 +267,16 @@ final class ZaneMusic: NSObject, FlutterStreamHandler {
     guard let f = k.file else { return }
     k.turn += 1
     k.node.stop()
-    let rate = f.processingFormat.sampleRate, first = AVAudioFramePosition(max(0, min(sec, k.length - 0.2)) * rate)
+    let rate = f.processingFormat.sampleRate, first = AVAudioFramePosition(max(0, min(sec, k.here - 0.2)) * rate)
     k.from = Double(first) / rate
     k.held = k.from
+    listen(k, f, first)
+  }
+
+  /// Plays the file from this frame to its end, after what the player has already, and says when that is over.
+  private func listen(_ k: Deck, _ f: AVAudioFile, _ first: AVAudioFramePosition) {
     let turn = k.turn
-    let rest = AVAudioFrameCount(max(1, f.length - first))
-    k.node.scheduleSegment(f, startingFrame: first, frameCount: rest, at: nil, completionCallbackType: .dataPlayedBack) { [weak self, weak k] _ in
+    k.node.scheduleSegment(f, startingFrame: first, frameCount: AVAudioFrameCount(max(1, f.length - first)), at: nil, completionCallbackType: .dataPlayedBack) { [weak self, weak k] _ in
       DispatchQueue.main.async {
         guard let self, let k, k.turn == turn else { return }
         if k === self.decks[self.d] { self.over() }
@@ -217,7 +285,7 @@ final class ZaneMusic: NSObject, FlutterStreamHandler {
   }
 
   private func go() {
-    guard want, decks[d].file != nil, start() else { return }
+    guard want, !loading, decks[d].file != nil, start() else { return }
     decks[d].node.play()
     beat()
     send()
@@ -238,13 +306,26 @@ final class ZaneMusic: NSObject, FlutterStreamHandler {
     ended = false
     let k = decks[d]
     guard k.file != nil, k.id == id else { return k.held = sec }
+    if k.whole > 0, sec > k.here - 1 { return short(k, sec) }
+    loading = false
     place(k, sec)
     if want { go() }
+  }
+
+  /// This place is not here yet: it waits for the rest of the song.
+  private func short(_ k: Deck, _ sec: Double) {
+    k.turn += 1
+    k.node.stop()
+    k.held = sec
+    if k.broken { return fail("song") }
+    loading = true
+    send()
   }
 
   /// The song is over.
   private func over() {
     if mixing { return }
+    if decks[d].whole > 0 { return short(decks[d], decks[d].here) }
     if loop == 2 { place(decks[d], 0); return go() }
     if at + 1 < songs.count { return open(at + 1, at: 0, play: want) }
     if loop == 1, !songs.isEmpty { return open(0, at: 0, play: want) }
@@ -287,7 +368,7 @@ final class ZaneMusic: NSObject, FlutterStreamHandler {
       if x >= 1 { stopMix() }
       return
     }
-    guard kind != "off", want, !loading, let f = decks[d].file, f.length > 0 else { return }
+    guard kind != "off", want, !loading, decks[d].whole == 0, let f = decks[d].file, f.length > 0 else { return }
     let k = decks[d], long = k.length
     if long < 40 { return k.out.outputVolume = 1 }
     let left = (long - k.now) / Double(k.pace.rate)
@@ -427,7 +508,9 @@ final class ZaneMusic: NSObject, FlutterStreamHandler {
     find.invokeMethod("find", arguments: ["id": song, "path": got.path, "low": low]) { [weak self] r in
       guard let self else { return }
       func done(_ u: URL?, _ why: String) {
+        self.heads[song] = nil
         for f in self.asked.removeValue(forKey: song) ?? [] { f(u, why) }
+        try? FileManager.default.removeItem(at: self.folder.appendingPathComponent(song + ".part.aac")) // a player that still has it open reads on
       }
       guard r as? Bool == true else {
         try? FileManager.default.removeItem(at: got)

@@ -5,6 +5,7 @@ import BackgroundTasks
 import ContactsUI
 import CryptoKit
 import Flutter
+import ImageIO
 import Network
 import Photos
 import QuickLook
@@ -168,6 +169,20 @@ final class ZaneNative: NSObject, FlutterPlugin {
       save(args["path"] as? String ?? "", args["name"] as? String ?? "video.mp4", args["mime"] as? String ?? "video/mp4", result)
     case "exists":
       result(uri.hasPrefix("zane://") && FileManager.default.fileExists(atPath: fileURL(uri).path))
+    case "thumb": // a small picture of a saved photo or video
+      let file = fileURL(uri), video = (args["mime"] as? String ?? "").hasPrefix("video/")
+      DispatchQueue.global(qos: .userInitiated).async {
+        var made: UIImage?
+        if video {
+          let g = AVAssetImageGenerator(asset: AVURLAsset(url: file))
+          g.appliesPreferredTrackTransform = true
+          g.maximumSize = CGSize(width: 240, height: 240)
+          if let c = (try? g.copyCGImage(at: CMTime(seconds: 1, preferredTimescale: 600), actualTime: nil)) ?? (try? g.copyCGImage(at: .zero, actualTime: nil)) { made = UIImage(cgImage: c) }
+        } else if let src = CGImageSourceCreateWithURL(file as CFURL, nil),
+          let c = CGImageSourceCreateThumbnailAtIndex(src, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: 240] as CFDictionary) { made = UIImage(cgImage: c) }
+        let data = made?.jpegData(compressionQuality: 0.8)
+        DispatchQueue.main.async { result(data.map { FlutterStandardTypedData(bytes: $0) }) }
+      }
     case "open":
       preview = fileURL(uri)
       let page = QLPreviewController()

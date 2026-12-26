@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:videosaver/core/lang.dart';
 import 'package:videosaver/core/theme.dart';
+import 'package:videosaver/music/ios_sound.dart';
 import 'package:videosaver/music/music.dart';
 import 'package:videosaver/music/music_api.dart';
 import 'package:videosaver/music/music_page.dart';
@@ -62,6 +63,29 @@ Future<void> _run(void Function(Object) say) async {
   await m.seek(m.dur - 4000);
   await wait(5);
   say('kept ${await m.cacheSize()}');
+  // a song that comes slowly: its beginning plays, the rest comes 6 s later
+  final frag = File('${Directory.systemTemp.path}/frag.m4a').readAsBytesSync();
+  IosSound.fake = (id, to, head) async {
+    if (!id.startsWith('testslow')) return false;
+    final cut = frag.length * 5 ~/ 10;
+    await to.writeAsBytes(frag.sublist(0, cut), flush: true);
+    await head(30000);
+    await Future<void>.delayed(Duration(seconds: id.endsWith('1') ? 6 : 14));
+    if (id.endsWith('3')) throw StateError('the rest does not come');
+    await to.writeAsBytes(frag.sublist(cut), mode: FileMode.append, flush: true);
+    return true;
+  };
+  say('== slow song: starts early, goes on past the middle by itself');
+  await m.play([song('testslow001'), song('testsong001')]);
+  await wait(11);
+  say('== slow song: seek to a place that is not here yet');
+  await m.play([song('testslow002'), song('testsong001')]);
+  await wait(2);
+  await m.seek(24000);
+  await wait(8);
+  say('== slow song: the rest never comes');
+  await m.play([song('testslow003'), song('testsong001')]);
+  await wait(12);
   say('== the net');
   try {
     final l = await MusicApi.songs('bathiya santhush');
@@ -72,7 +96,7 @@ Future<void> _run(void Function(Object) say) async {
   for (final id in ['dQw4w9WgXcQ', 'jNQXAC9IVRw', 'kJQP7kiw5Fk']) {
     say('== $id');
     await m.play([song(id)]);
-    await wait(9);
+    await wait(8);
   }
   say('done');
 }
