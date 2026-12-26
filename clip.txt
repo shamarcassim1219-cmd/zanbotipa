@@ -1,0 +1,84 @@
+iphone/VideoClip.swift:23:13: warning: 'exportAsynchronously(completionHandler:)' was deprecated in macOS 15.0 [#DeprecatedDeclaration]
+21 |     }
+22 |     job = session
+23 |     session.exportAsynchronously {
+   |             `- warning: 'exportAsynchronously(completionHandler:)' was deprecated in macOS 15.0 [#DeprecatedDeclaration]
+24 |       DispatchQueue.main.async {
+25 |         if job === session { job = nil }
+
+iphone/VideoClip.swift:26:26: warning: 'status' was deprecated in macOS 15.0: Use states(updateInterval:) instead [#DeprecatedDeclaration]
+24 |       DispatchQueue.main.async {
+25 |         if job === session { job = nil }
+26 |         let ok = session.status == .completed
+   |                          `- warning: 'status' was deprecated in macOS 15.0: Use states(updateInterval:) instead [#DeprecatedDeclaration]
+27 |         if !ok { try? FileManager.default.removeItem(at: target) }
+28 |         done(ok ? target.path : nil)
+
+iphone/VideoClip.swift:51:43: warning: 'duration' was deprecated in macOS 13.0: Use load(.duration) instead [#DeprecatedDeclaration]
+49 |       maker.requestedTimeToleranceBefore = near
+50 |       maker.requestedTimeToleranceAfter = near
+51 |       let length = CMTimeGetSeconds(asset.duration)
+   |                                           `- warning: 'duration' was deprecated in macOS 13.0: Use load(.duration) instead [#DeprecatedDeclaration]
+52 |       var list: [Data] = []
+53 |       if length.isFinite, length > 0, count > 0 {
+
+iphone/VideoClip.swift:56:39: warning: 'copyCGImage(at:actualTime:)' was deprecated in macOS 15.0: Use generateCGImageAsynchronouslyForTime:completionHandler: instead [#DeprecatedDeclaration]
+54 |         for i in 0..<count {
+55 |           let at = CMTime(seconds: length * Double(2 * i + 1) / Double(2 * count), preferredTimescale: 600)
+56 |           if let picture = try? maker.copyCGImage(at: at, actualTime: nil), let data = jpeg(picture) { list.append(data) }
+   |                                       `- warning: 'copyCGImage(at:actualTime:)' was deprecated in macOS 15.0: Use generateCGImageAsynchronouslyForTime:completionHandler: instead [#DeprecatedDeclaration]
+57 |         }
+58 |       }
+
+[#DeprecatedDeclaration]: <https://docs.swift.org/compiler/documentation/diagnostics/deprecated-declaration>
+iphone/test/main.swift:6:59: warning: 'tracks(withMediaType:)' was deprecated in macOS 13.0: Use loadTracks(withMediaType:) instead [#DeprecatedDeclaration]
+ 4 | // Runs the app's own cutter on the Mac that builds it: the same system code as on an iPhone.
+ 5 | func info(_ p: String) -> String {
+ 6 |   let a = AVURLAsset(url: URL(fileURLWithPath: p)), v = a.tracks(withMediaType: .video).first
+   |                                                           `- warning: 'tracks(withMediaType:)' was deprecated in macOS 13.0: Use loadTracks(withMediaType:) instead [#DeprecatedDeclaration]
+ 7 |   let s = v.map { $0.naturalSize.applying($0.preferredTransform) } ?? .zero
+ 8 |   let n = (try? FileManager.default.attributesOfItem(atPath: p)[.size] as? Int) ?? 0
+
+iphone/test/main.swift:7:22: warning: 'naturalSize' was deprecated in macOS 13.0: Use load(.naturalSize) instead [#DeprecatedDeclaration]
+ 5 | func info(_ p: String) -> String {
+ 6 |   let a = AVURLAsset(url: URL(fileURLWithPath: p)), v = a.tracks(withMediaType: .video).first
+ 7 |   let s = v.map { $0.naturalSize.applying($0.preferredTransform) } ?? .zero
+   |                      `- warning: 'naturalSize' was deprecated in macOS 13.0: Use load(.naturalSize) instead [#DeprecatedDeclaration]
+ 8 |   let n = (try? FileManager.default.attributesOfItem(atPath: p)[.size] as? Int) ?? 0
+ 9 |   return "\(Int(abs(s.width)))x\(Int(abs(s.height))) \(String(format: "%.2f", CMTimeGetSeconds(a.duration)))s sound:\(a.tracks(withMediaType: .audio).count) \(n) bytes"
+
+iphone/test/main.swift:7:46: warning: 'preferredTransform' was deprecated in macOS 13.0: Use load(.preferredTransform) instead [#DeprecatedDeclaration]
+ 5 | func info(_ p: String) -> String {
+ 6 |   let a = AVURLAsset(url: URL(fileURLWithPath: p)), v = a.tracks(withMediaType: .video).first
+ 7 |   let s = v.map { $0.naturalSize.applying($0.preferredTransform) } ?? .zero
+   |                                              `- warning: 'preferredTransform' was deprecated in macOS 13.0: Use load(.preferredTransform) instead [#DeprecatedDeclaration]
+ 8 |   let n = (try? FileManager.default.attributesOfItem(atPath: p)[.size] as? Int) ?? 0
+ 9 |   return "\(Int(abs(s.width)))x\(Int(abs(s.height))) \(String(format: "%.2f", CMTimeGetSeconds(a.duration)))s sound:\(a.tracks(withMediaType: .audio).count) \(n) bytes"
+
+iphone/test/main.swift:9:98: warning: 'duration' was deprecated in macOS 13.0: Use load(.duration) instead [#DeprecatedDeclaration]
+ 7 |   let s = v.map { $0.naturalSize.applying($0.preferredTransform) } ?? .zero
+ 8 |   let n = (try? FileManager.default.attributesOfItem(atPath: p)[.size] as? Int) ?? 0
+ 9 |   return "\(Int(abs(s.width)))x\(Int(abs(s.height))) \(String(format: "%.2f", CMTimeGetSeconds(a.duration)))s sound:\(a.tracks(withMediaType: .audio).count) \(n) bytes"
+   |                                                                                                  `- warning: 'duration' was deprecated in macOS 13.0: Use load(.duration) instead [#DeprecatedDeclaration]
+10 | }
+11 | let src = CommandLine.arguments[1]
+
+iphone/test/main.swift:9:121: warning: 'tracks(withMediaType:)' was deprecated in macOS 13.0: Use loadTracks(withMediaType:) instead [#DeprecatedDeclaration]
+ 7 |   let s = v.map { $0.naturalSize.applying($0.preferredTransform) } ?? .zero
+ 8 |   let n = (try? FileManager.default.attributesOfItem(atPath: p)[.size] as? Int) ?? 0
+ 9 |   return "\(Int(abs(s.width)))x\(Int(abs(s.height))) \(String(format: "%.2f", CMTimeGetSeconds(a.duration)))s sound:\(a.tracks(withMediaType: .audio).count) \(n) bytes"
+   |                                                                                                                         `- warning: 'tracks(withMediaType:)' was deprecated in macOS 13.0: Use loadTracks(withMediaType:) instead [#DeprecatedDeclaration]
+10 | }
+11 | let src = CommandLine.arguments[1]
+
+[#DeprecatedDeclaration]: <https://docs.swift.org/compiler/documentation/diagnostics/deprecated-declaration>
+CLIP source 0x0 0.00s sound:0 0 bytes
+PHOTO 64x32 814 bytes, top [230, 40, 30] bottom [20, 60, 220]
+PHOTO too few pixels gives nil: true
+CLIP 2-7.5s FAILED in 0.0s
+CLIP stopped one gives nil: true
+CLIP second FAILED
+CLIP not a video gives nil: true
+CLIP pictures 0 []
+AAC packets 1293 rate 44100.0 channels 2 seconds 30.023401360544216
+AAC at 20 s: 44100 frames, loudest 0.08862462, 440 Hz (440 is right)
