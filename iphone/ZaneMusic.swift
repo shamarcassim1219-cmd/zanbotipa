@@ -17,6 +17,13 @@ final class ZaneMusic: NSObject, FlutterStreamHandler {
     FlutterEventChannel(name: "zane/music/events", binaryMessenger: registrar.messenger()).setStreamHandler(me)
   }
 
+  /// Something else in the app is heard now.
+  static func quiet() {
+    guard let me = shared, me.want else { return }
+    me.hold()
+    me.send()
+  }
+
   /// One of the two players: while one song ends the other one already starts.
   private final class Deck {
     let node = AVAudioPlayerNode(), pace = AVAudioUnitTimePitch(), cut = AVAudioUnitEQ(numberOfBands: 1), out = AVAudioMixerNode()
@@ -135,6 +142,9 @@ final class ZaneMusic: NSObject, FlutterStreamHandler {
       var s = state()
       s["songs"] = songs
       return result(s)
+    #if DEBUG
+    case "probe": return result(probe(a))
+    #endif
     case "localAsk": return result(false)
     case "local": return result([])
     case "cacheSize":
@@ -183,6 +193,7 @@ final class ZaneMusic: NSObject, FlutterStreamHandler {
     decks[d].held = sec
     let song = id
     decks[d].id = song
+    awake(play)
     if play { _ = start() } // the sound stays open while the song comes, so that the phone does not put the app to sleep
     beat()
     fetch(song)
@@ -311,9 +322,23 @@ final class ZaneMusic: NSObject, FlutterStreamHandler {
   private func go() {
     guard want, !loading, decks[d].file != nil, start() else { return }
     decks[d].node.play()
+    stuck = 0
+    awake(false)
     beat()
     send()
   }
+
+  /// While a song is on its way there may be no sound for a moment: without this iOS puts the app to sleep then when the screen is off.
+  private func awake(_ on: Bool) {
+    let app = UIApplication.shared
+    if on, nap == .invalid {
+      nap = app.beginBackgroundTask { [weak self] in self?.awake(false) }
+    } else if !on, nap != .invalid {
+      app.endBackgroundTask(nap)
+      nap = .invalid
+    }
+  }
+  private var nap: UIBackgroundTaskIdentifier = .invalid
 
   private func hold() {
     redo?.cancel()
@@ -321,8 +346,8 @@ final class ZaneMusic: NSObject, FlutterStreamHandler {
     stopMix()
     let k = decks[d]
     _ = k.now
-    k.node.pause()
-    if built { engine.pause() }
+    if built { k.node.pause(); engine.pause() }
+    awake(false)
     beat()
   }
 
@@ -420,9 +445,10 @@ final class ZaneMusic: NSObject, FlutterStreamHandler {
     if built { return }
     built = true
     let f = AVAudioFormat(standardFormatWithSampleRate: 44100, channels: 2)!
-    for n in [bus, eq, hall, round] as [AVAudioNode] { engine.attach(n) }
+    var all: [AVAudioNode] = [bus, eq, hall, round]
+    for n in all { engine.attach(n) }
     for k in decks {
-      for n in [k.node, k.pace, k.cut, k.out] as [AVAudioNode] { engine.attach(n) }
+      for n in [k.node, k.pace, k.cut, k.out] as [AVAudioNode] { engine.attach(n); all.append(n) }
       k.cut.bands[0].filterType = .highPass
       k.cut.bands[0].frequency = 260
       k.cut.bands[0].bypass = true
@@ -435,6 +461,13 @@ final class ZaneMusic: NSObject, FlutterStreamHandler {
     engine.connect(eq, to: hall, format: f)
     engine.connect(hall, to: round, format: f)
     engine.connect(round, to: engine.mainMixerNode, format: f)
+    // With the screen off iOS asks for much bigger pieces of sound at once (4096 instead of about 1000, and up to twice that when a
+    // song is played faster). A part that is not ready for them stops: the song was over as soon as the phone was locked.
+    #if DEBUG
+    parts = all
+    before = all.map { "\(type(of: $0)) \($0.auAudioUnit.maximumFramesToRender)" }
+    #endif
+    if !old { for n in all + [engine.mainMixerNode, engine.outputNode] { n.auAudioUnit.maximumFramesToRender = 16384 } }
     hall.loadFactoryPreset(.largeHall)
     hall.wetDryMix = 0
     for (i, hz) in [60, 230, 910, 3600, 14000].enumerated() {
@@ -451,13 +484,29 @@ final class ZaneMusic: NSObject, FlutterStreamHandler {
     build()
     if engine.isRunning { return true }
     let s = AVAudioSession.sharedInstance()
+    if s.category != .playback || !s.categoryOptions.isEmpty { try? s.setCategory(.playback, mode: .default, options: []) }
+    if !old { try? s.setPreferredIOBufferDuration(big ?? 0.04) } // said by us, iOS keeps it when the screen goes off
+    try? s.setActive(true)
     do {
-      try s.setCategory(.playback, mode: .default, options: [])
-      try s.setActive(true)
       try engine.start()
       return true
     } catch { return false }
   }
+  private var old = false, big: Double?      // only for the test
+  #if DEBUG
+  private var parts: [AVAudioNode] = [], before: [String] = []
+  /// The test looks inside, and asks for the big pieces that a locked phone asks for.
+  private func probe(_ a: [String: Any]) -> [String: Any] {
+    let s = AVAudioSession.sharedInstance()
+    if let o = a["old"] as? Bool { old = o }
+    if let b = (a["big"] as? NSNumber)?.doubleValue {
+      big = b
+      try? s.setPreferredIOBufferDuration(b)
+    }
+    return ["piece": Int(s.ioBufferDuration * s.sampleRate), "rate": s.sampleRate, "runs": engine.isRunning, "back": UIApplication.shared.applicationState == .background,
+            "first": before.joined(separator: ", "), "max": parts.map { "\($0.auAudioUnit.maximumFramesToRender)" }.joined(separator: " "), "saved": saved]
+  }
+  #endif
 
   private func sound() {
     guard built else { return }
@@ -506,8 +555,26 @@ final class ZaneMusic: NSObject, FlutterStreamHandler {
     if beats % 25 == 0 {
       sink?(state())
       if want, !loading, !ended, built, !engine.isRunning, start() { place(decks[d], decks[d].held); decks[d].node.play() }
+      watch()
     }
   }
+
+  /// The clock of the song must move. When it stands still for three seconds the sound is started again from the same place.
+  private func watch() {
+    if old { return }
+    let k = decks[d]
+    guard want, !loading, !ended, !mixing, k.file != nil, k.now < k.here - 1.5 else { stuck = 0; seen = -1; return }
+    let x = k.now
+    stuck = abs(x - seen) < 0.05 ? stuck + 1 : 0
+    seen = x
+    guard stuck >= 3 else { return }
+    stuck = 0
+    saved += 1
+    engine.stop()
+    if saved % 3 == 0 { return reset() } // that did not help: everything new
+    if start() { place(k, x); k.node.play() }
+  }
+  private var stuck = 0, seen = -1.0, saved = 0
 
   // MARK: - the songs
 
@@ -632,14 +699,15 @@ final class ZaneMusic: NSObject, FlutterStreamHandler {
   }
   private var wanted = ""
 
-  private var before = false // it played when the call came
+  private var played = false // before the call came
   @objc private func interrupted(_ n: Notification) {
     let i = n.userInfo ?? [:], kind = AVAudioSession.InterruptionType(rawValue: i[AVAudioSessionInterruptionTypeKey] as? UInt ?? 0)
+    if #available(iOS 14.5, *), kind == .began, (i[AVAudioSessionInterruptionReasonKey] as? UInt) == 1 { return } // told later about a sleep that is over: no call came
     DispatchQueue.main.async {
       if kind == .began {
-        self.before = self.want
+        self.played = self.want
         if self.want { self.hold(); self.send() }
-      } else if self.before, AVAudioSession.InterruptionOptions(rawValue: i[AVAudioSessionInterruptionOptionKey] as? UInt ?? 0).contains(.shouldResume) {
+      } else if self.played, AVAudioSession.InterruptionOptions(rawValue: i[AVAudioSessionInterruptionOptionKey] as? UInt ?? 0).contains(.shouldResume) {
         self.press(true)
         self.send()
       }
@@ -648,14 +716,19 @@ final class ZaneMusic: NSObject, FlutterStreamHandler {
 
   /// The earphones are pulled out: it stops.
   @objc private func route(_ n: Notification) {
-    guard AVAudioSession.RouteChangeReason(rawValue: n.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt ?? 0) == .oldDeviceUnavailable else { return }
+    let why = AVAudioSession.RouteChangeReason(rawValue: n.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt ?? 0)
+    // the microphone is in use now: the song stops too
+    guard why == .oldDeviceUnavailable || (why == .categoryChange && Self.records) else { return }
     DispatchQueue.main.async { if self.want { self.hold(); self.send() } }
   }
+
+  private static var records: Bool { [.playAndRecord, .record].contains(AVAudioSession.sharedInstance().category) }
 
   /// Other earphones or a loudspeaker: the engine has stopped by itself and goes on from the same place.
   @objc private func changed(_ n: Notification) {
     DispatchQueue.main.async {
       guard (n.object as? AVAudioEngine) === self.engine, self.want, !self.loading, self.decks[self.d].file != nil else { return }
+      if Self.records { self.hold(); return self.send() }
       let sec = self.decks[self.d].held
       self.stopMix()
       self.place(self.decks[self.d], sec)

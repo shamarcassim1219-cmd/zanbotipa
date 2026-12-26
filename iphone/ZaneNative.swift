@@ -43,6 +43,7 @@ final class ZaneNative: NSObject, FlutterPlugin {
 
   /// Sound out of the loudspeaker, also with the silent switch on and after the microphone was used.
   private static func speaker() {
+    ZaneMusic.quiet() // a voice message or a video is about to be heard: the song stops, as on Android
     let s = AVAudioSession.sharedInstance()
     if s.category != .playback { try? s.setCategory(.playback, mode: .default, options: []) }
     try? s.setActive(true)
