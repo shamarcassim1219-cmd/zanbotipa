@@ -927,7 +927,7 @@ final class ZaneMusic: NSObject, FlutterStreamHandler {
     let why = AVAudioSession.RouteChangeReason(rawValue: n.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt ?? 0)
     // the microphone is in use now: the song stops too
     guard why == .oldDeviceUnavailable || (why == .categoryChange && Self.records) else { return }
-    DispatchQueue.main.async { if self.want { self.note("other output \(why.rawValue)"); self.hold(); self.send() } }
+    DispatchQueue.main.async { if self.want { self.note("other output \(why?.rawValue ?? 0)"); self.hold(); self.send() } }
   }
 
   private static var records: Bool { [.playAndRecord, .record].contains(AVAudioSession.sharedInstance().category) }
