@@ -176,10 +176,10 @@ final class ZaneNative: NSObject, FlutterPlugin {
         if video {
           let g = AVAssetImageGenerator(asset: AVURLAsset(url: file))
           g.appliesPreferredTrackTransform = true
-          g.maximumSize = CGSize(width: 240, height: 240)
+          g.maximumSize = CGSize(width: 512, height: 512)
           if let c = (try? g.copyCGImage(at: CMTime(seconds: 1, preferredTimescale: 600), actualTime: nil)) ?? (try? g.copyCGImage(at: .zero, actualTime: nil)) { made = UIImage(cgImage: c) }
         } else if let src = CGImageSourceCreateWithURL(file as CFURL, nil),
-          let c = CGImageSourceCreateThumbnailAtIndex(src, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: 240] as CFDictionary) { made = UIImage(cgImage: c) }
+          let c = CGImageSourceCreateThumbnailAtIndex(src, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: 512] as CFDictionary) { made = UIImage(cgImage: c) }
         let data = made?.jpegData(compressionQuality: 0.8)
         DispatchQueue.main.async { result(data.map { FlutterStandardTypedData(bytes: $0) }) }
       }
