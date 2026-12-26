@@ -1,0 +1,143 @@
+begin
+5s == plays
+8s at 0 play true load false pos 2005 | piece 1024 runs true back false saved 0
+10s at 0 play true load false pos 4021 | piece 1024 runs true back false saved 0
+12s at 0 play true load false pos 6026 | piece 1024 runs true back false saved 0
+12s {rate: 48000.0, runs: true, max: 3776 3776 3776 3776 3776 3776 3776 3776 3776 3776 3776 3776, back: false, first: AVAudioMixerNode 1156, AVAudioUnitEQ 1156, AVAudioUnitReverb 1156, AVAudioMixerNode 1156, AVAudioPlayerNode 1156, AVAudioUnitTimePitch 1156, AVAudioUnitEQ 1156, AVAudioMixerNode 1156, AVAudioPlayerNode 1156, AVAudioUnitTimePitch 1156, AVAudioUnitEQ 1156, AVAudioMixerNode 1156, saved: 0, piece: 1024}
+12s == big pieces, as with the screen off
+14s at 0 play true load false pos 8053 | piece 4096 runs true back false saved 0
+17s at 0 play true load false pos 10133 | piece 4096 runs true back false saved 0
+19s at 0 play true load false pos 12149 | piece 4096 runs true back false saved 0
+21s at 0 play true load false pos 14229 | piece 4096 runs true back false saved 0
+24s at 0 play true load false pos 16597 | piece 4096 runs true back false saved 0
+26s at 0 play true load false pos 18613 | piece 4096 runs true back false saved 0
+28s at 0 play true load false pos 20649 | piece 4096 runs true back false saved 0
+30s at 0 play true load false pos 22707 | piece 4096 runs true back false saved 0
+30s {rate: 48000.0, runs: true, max: 3776 3776 3776 3776 3776 3776 3776 3776 3776 3776 3776 3776, back: false, first: AVAudioMixerNode 1156, AVAudioUnitEQ 1156, AVAudioUnitReverb 1156, AVAudioMixerNode 1156, AVAudioPlayerNode 1156, AVAudioUnitTimePitch 1156, AVAudioUnitEQ 1156, AVAudioMixerNode 1156, AVAudioPlayerNode 1156, AVAudioUnitTimePitch 1156, AVAudioUnitEQ 1156, AVAudioMixerNode 1156, saved: 0, piece: 4096}
+30s == big pieces, 1.22 times faster
+32s at 0 play true load false pos 25194 | piece 4096 runs true back false saved 0
+34s at 0 play true load false pos 27640 | piece 4096 runs true back false saved 0
+37s at 0 play true load false pos 30138 | piece 4096 runs true back false saved 0
+39s at 0 play true load false pos 32628 | piece 4096 runs true back false saved 0
+41s at 0 play true load false pos 35079 | piece 4096 runs true back false saved 0
+41s == big pieces, 8D
+43s at 0 play true load false pos 37119 | piece 4096 runs true back false saved 0
+45s at 0 play true load false pos 39125 | piece 4096 runs true back false saved 0
+47s at 0 play true load false pos 41151 | piece 4096 runs true back false saved 0
+47s == iOS stops the sound: the same song goes on, not the next one
+49s at 0 play true load false pos 1930 | piece 4096 runs true back false saved 0
+51s at 0 play true load false pos 3946 | piece 4096 runs true back false saved 0
+53s at 0 play true load false pos 5951 | piece 4096 runs true back false saved 0
+55s at 0 play true load false pos 7957 | piece 4096 runs true back false saved 0
+57s at 0 play true load false pos 9162 | piece 4096 runs true back false saved 0
+59s at 0 play true load false pos 11167 | piece 4096 runs true back false saved 0
+61s at 0 play true load false pos 13173 | piece 4096 runs true back false saved 0
+63s at 0 play true load false pos 14421 | piece 4096 runs true back false saved 0
+65s at 0 play true load false pos 16426 | piece 4096 runs true back false saved 0
+67s at 0 play true load false pos 18431 | piece 4096 runs true back false saved 0
+67s == breaks off in the middle: it is not left for the next one
+67s ZaneMusic find testbroken1: Bad state: refused in the middle
+69s at 0 play true load false pos 1482 | piece 4096 runs true back false saved 0
+71s ZaneMusic find testbroken1: Bad state: refused in the middle
+71s at 0 play true load false pos 3488 | piece 4096 runs true back false saved 0
+73s at 0 play true load false pos 5493 | piece 4096 runs true back false saved 0
+75s at 0 play true load false pos 7498 | piece 4096 runs true back false saved 0
+77s at 0 play true load false pos 9504 | piece 4096 runs true back false saved 0
+79s at 0 play true load false pos 11509 | piece 4096 runs true back false saved 0
+81s at 0 play true load false pos 13514 | piece 4096 runs true back false saved 0
+83s at 0 play true load false pos 15520 | piece 4096 runs true back false saved 0
+85s at 0 play true load false pos 17525 | piece 4096 runs true back false saved 0
+87s at 0 play true load false pos 19530 | piece 4096 runs true back false saved 0
+89s at 0 play true load false pos 21536 | piece 4096 runs true back false saved 0
+91s at 0 play true load false pos 23541 | piece 4096 runs true back false saved 0
+93s at 0 play true load false pos 25546 | piece 4096 runs true back false saved 0
+95s at 0 play true load false pos 27552 | piece 4096 runs true back false saved 0
+97s at 0 play true load false pos 29557 | piece 4096 runs true back false saved 0
+99s at 1 play true load false pos 1365 | piece 4096 runs true back false saved 0
+101s at 1 play true load false pos 3381 | piece 4096 runs true back false saved 0
+103s at 1 play true load false pos 5386 | piece 4096 runs true back false saved 0
+103s == loud and silent parts: 100 s long
+105s at 0 play true load false pos 1632 | piece 4096 runs true back false saved 0
+107s at 0 play true load false pos 3637 | piece 4096 runs true back false saved 0
+109s at 0 play true load false pos 61973 | piece 4096 runs true back false saved 0
+111s at 0 play true load false pos 63978 | piece 4096 runs true back false saved 0
+113s at 0 play true load false pos 65984 | piece 4096 runs true back false saved 0
+115s at 0 play true load false pos 93973 | piece 4096 runs true back false saved 0
+117s at 0 play true load false pos 95989 | piece 4096 runs true back false saved 0
+119s at 0 play true load false pos 97984 | piece 4096 runs true back false saved 0
+121s at 0 play true load false pos 99989 | piece 4096 runs true back false saved 0
+123s at 1 play true load false pos 1802 | piece 4096 runs true back false saved 0
+125s at 1 play true load false pos 3808 | piece 4096 runs true back false saved 0
+125s == BACK: another app is in front, one song after the other
+127s at 0 play true load false pos 36973 | piece 4096 runs true back false saved 0
+129s at 0 play true load false pos 38978 | piece 4096 runs true back false saved 0
+131s at 0 play true load false pos 40984 | piece 4096 runs true back false saved 0
+133s at 0 play true load false pos 42989 | piece 4096 runs true back false saved 0
+135s at 0 play true load false pos 44994 | piece 4096 runs true back false saved 0
+137s at 0 play true load false pos 47032 | piece 4096 runs true back false saved 0
+139s at 0 play true load false pos 49048 | piece 4096 runs true back false saved 0
+141s at 0 play true load false pos 51053 | piece 4096 runs true back false saved 0
+143s at 0 play true load false pos 53058 | piece 4096 runs true back false saved 0
+146s at 0 play true load false pos 55576 | piece 4096 runs true back true saved 0
+148s at 0 play true load false pos 57602 | piece 4096 runs true back true saved 0
+150s at 0 play true load false pos 59618 | piece 4096 runs true back true saved 0
+152s at 1 play true load false pos 1418 | piece 4096 runs true back true saved 0
+154s at 1 play true load false pos 3434 | piece 4096 runs true back true saved 0
+156s at 1 play true load false pos 5440 | piece 4096 runs true back true saved 0
+158s at 1 play true load false pos 7445 | piece 4096 runs true back true saved 0
+160s at 1 play true load false pos 9461 | piece 4096 runs true back true saved 0
+162s at 1 play true load false pos 11466 | piece 4096 runs true back true saved 0
+164s at 1 play true load false pos 13472 | piece 4096 runs true back true saved 0
+166s at 1 play true load false pos 15477 | piece 4096 runs true back true saved 0
+168s at 1 play true load false pos 17482 | piece 4096 runs true back true saved 0
+170s at 1 play true load false pos 19488 | piece 4096 runs true back true saved 0
+172s at 1 play true load false pos 21493 | piece 4096 runs true back true saved 0
+174s at 1 play true load false pos 23509 | piece 4096 runs true back true saved 0
+176s at 1 play true load false pos 25514 | piece 4096 runs true back true saved 0
+178s at 1 play true load false pos 27520 | piece 4096 runs true back true saved 0
+180s at 1 play true load false pos 29525 | piece 4096 runs true back true saved 0
+182s at 2 play true load false pos 1279 | piece 4096 runs true back true saved 0
+184s at 2 play true load false pos 3295 | piece 4096 runs true back true saved 0
+186s at 2 play true load false pos 5301 | piece 4096 runs true back true saved 0
+188s at 2 play true load false pos 7306 | piece 4096 runs true back true saved 0
+190s at 2 play true load false pos 9311 | piece 4096 runs true back true saved 0
+192s at 2 play true load false pos 11317 | piece 4096 runs true back true saved 0
+194s at 2 play true load false pos 13322 | piece 4096 runs true back true saved 0
+196s at 2 play true load false pos 15327 | piece 4096 runs true back true saved 0
+198s at 2 play true load false pos 17333 | piece 4096 runs true back true saved 0
+200s at 2 play true load false pos 19338 | piece 4096 runs true back true saved 0
+202s at 2 play true load false pos 21343 | piece 4096 runs true back true saved 0
+204s at 2 play true load false pos 23349 | piece 4096 runs true back true saved 0
+206s at 2 play true load false pos 25354 | piece 4096 runs true back true saved 0
+208s at 2 play true load false pos 27359 | piece 4096 runs true back true saved 0
+210s at 2 play true load false pos 29365 | piece 4096 runs true back true saved 0
+212s at 2 play true load false pos 31370 | piece 4096 runs true back true saved 0
+214s at 2 play true load false pos 33375 | piece 4096 runs true back true saved 0
+216s at 2 play true load false pos 35391 | piece 4096 runs true back true saved 0
+218s at 2 play true load false pos 37429 | piece 4096 runs true back true saved 0
+220s at 2 play true load false pos 39434 | piece 4096 runs true back true saved 0
+222s at 2 play true load false pos 41439 | piece 4096 runs true back true saved 0
+224s at 2 play true load false pos 43445 | piece 4096 runs true back true saved 0
+226s at 2 play true load false pos 45450 | piece 4096 runs true back true saved 0
+228s at 2 play true load false pos 47455 | piece 4096 runs true back true saved 0
+230s at 2 play true load false pos 49461 | piece 4096 runs true back true saved 0
+232s at 2 play true load false pos 51466 | piece 4096 runs true back true saved 0
+234s at 2 play true load false pos 53471 | piece 4096 runs true back true saved 0
+236s at 2 play true load false pos 55477 | piece 4096 runs true back true saved 0
+236s == a voice message is heard: the song stops
+238s STILL at 2 play false load false pos 55477 | piece 4096 runs false back true saved 0
+240s STILL at 2 play false load false pos 55477 | piece 4096 runs false back true saved 0
+242s at 2 play true load false pos 57461 | piece 4096 runs true back true saved 0
+244s at 2 play true load false pos 59466 | piece 4096 runs true back true saved 0
+246s at 3 play true load false pos 1269 | piece 4096 runs true back true saved 0
+246s == FRONT
+248s at 3 play true load false pos 3274 | piece 4096 runs true back true saved 0
+250s at 3 play true load false pos 5343 | piece 4096 runs true back false saved 0
+252s at 3 play true load false pos 7359 | piece 4096 runs true back false saved 0
+266s TOUR 0
+286s TOUR 1
+306s TOUR 2
+326s TOUR 3
+346s TOUR 4
+358s TOUR 5
+366s done
