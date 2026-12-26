@@ -92,12 +92,15 @@ Future<void> _run(void Function(Object) say, bool old) async {
     return true;
   };
   say('== iOS stops the sound: the same song goes on, not the next one');
+  m.setSound((s) => s.use('8D'));
   await m.play(three);
   await wait(4);
   await probe({'cut': true});
   await wait(3);
   await probe({'cut': true});
   await wait(3);
+  m.setSound((s) => (s..use('Flat')..on = false).mix = 'off');
+  await wait(2);
   say('== breaks off in the middle: it is not left for the next one');
   await m.play([song('testbroken1'), song('testsong001')]);
   await wait(18);
@@ -117,6 +120,7 @@ Future<void> _run(void Function(Object) say, bool old) async {
   await wait(2);
   await m.toggle();
   await wait(3);
+  say('NOTES\n${(await ch.invokeListMethod<String>('notes') ?? const []).join('\n')}');
   say('== FRONT');
   await wait(3);
   try {

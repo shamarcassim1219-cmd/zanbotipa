@@ -39,7 +39,7 @@ class IosSound {
         return true;
       } catch (e) {
         _say('$id: $e');
-        throw PlatformException(code: e is SongRefused ? 'vpn' : _isNet(e) ? 'net' : 'song');
+        throw PlatformException(code: e is SongRefused ? 'vpn' : _isNet(e) ? 'net' : 'song', message: '$e');
       }
     });
   }
