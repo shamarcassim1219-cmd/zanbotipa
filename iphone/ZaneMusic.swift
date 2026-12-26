@@ -272,6 +272,7 @@ final class ZaneMusic: NSObject, FlutterStreamHandler {
     }
     loading = false
     want = false
+    awake(true) // time to put the next song there, also with the screen off
     send(["err": why])
   }
 
