@@ -2615,12 +2615,10 @@ class _ChatPageState extends State<ChatPage> {
   Future<void> _contact() async {
     if (_sending) return;
     try {
-      if (!await FlutterContacts.requestPermission(readonly: true)) { if (mounted) _toast(context, tr('contactDenied')); return; }
-      final picked = await FlutterContacts.openExternalPick();
-      if (picked == null || !mounted) return;
-      final full = await FlutterContacts.getContact(picked.id, withProperties: true, withPhoto: false);
-      if (full == null || !mounted) return;
-      final name = full.displayName, card = full.toVCard();
+      // the iPhone's own contact list (see ZaneNative.swift): the app gets only the one that is tapped, so nothing has to be allowed
+      final c = await const MethodChannel('zane/media').invokeMapMethod<String, String>('pickContact');
+      if (c == null || !mounted) return;
+      final name = c['name'] ?? '', card = c['vcard'] ?? '';
       _ship({'kind': 'contact', 'caption': '', 'file': name}, () => BotApi.I.sendContact(widget.jid, name, card));
     } catch (e) {
       if (mounted) _toast(context, _err(e));
