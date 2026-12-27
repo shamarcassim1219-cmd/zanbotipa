@@ -6,7 +6,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../core/look.dart';
 import '../core/lang.dart';
 import '../core/native.dart';
 import 'ios_sound.dart';
@@ -267,7 +266,6 @@ class Music extends ChangeNotifier {
   }
 
   void _changed(Song s) {
-    unawaited(Look.I.song(s.id, s.cover(120))); // the app takes the colours of its cover
     _fresh = true;
     recent = [s, ...recent.where((x) => x != s)].take(150).toList();
     _save('musicRecent', recent);

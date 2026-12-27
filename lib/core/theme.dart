@@ -9,9 +9,9 @@ import 'look.dart';
 /// "green" is that strong colour; the name is older than the look.
 class VC {
   static bool dark = false;
-  static Color seed = const Color(0xFF2B62D9);
-  static Color bg = const Color(0xFFFFFFFF);
-  static Color card = const Color(0xD1FFFFFF);
+  static const Color seed = Look.seed;
+  static Color bg = const Color(0xFFF4F5F8);
+  static Color card = const Color(0xFFFFFFFF);
   /// Dialogs and sheets lie on top of text, so this one is never see-through.
   static Color dialog = const Color(0xFFFFFFFF);
   static Color soft = const Color(0xFFF1F1F5);
@@ -22,7 +22,7 @@ class VC {
   static Color greenDark = const Color(0xFF1D449C);
   static Color icon = const Color(0xFF2B62D9);
   static Color greenSoft = const Color(0xFFE3EAFA);
-  static Color logo = const Color(0xFF111114);
+  static Color logo = Look.seed;
   static Color text = const Color(0xFF111114);
   static Color sub = const Color(0xFF6E6E76);
   static Color chevron = const Color(0xFFB9B9BF);
@@ -34,23 +34,23 @@ class VC {
   static void apply(bool isDark) {
     dark = isDark;
     final a = Look.readable(seed, isDark);
-    bg = isDark ? const Color(0xFF0B0B0E) : const Color(0xFFFFFFFF);
-    card = isDark ? const Color(0x1FFFFFFF) : const Color(0xD1FFFFFF);
-    dialog = isDark ? const Color(0xFF1C1C20) : const Color(0xFFFFFFFF);
-    soft = isDark ? const Color(0xFF26262B) : const Color(0xFFF1F1F5);
-    segment = isDark ? const Color(0xFF2C2C32) : const Color(0xFFE7E7EC);
-    line = isDark ? const Color(0xFF303036) : const Color(0xFFE3E3E8);
-    rowLine = isDark ? const Color(0xFF2B2B31) : const Color(0xFFE8E8EC);
+    bg = isDark ? const Color(0xFF000000) : const Color(0xFFF4F5F8);
+    card = isDark ? const Color(0xFF1A1A1D) : const Color(0xFFFFFFFF);
+    dialog = isDark ? const Color(0xFF1A1A1D) : const Color(0xFFFFFFFF);
+    soft = isDark ? const Color(0xFF26262A) : const Color(0xFFECEEF3);
+    segment = isDark ? const Color(0xFF26262A) : const Color(0xFFE2E5EC);
+    line = isDark ? const Color(0xFF323237) : const Color(0xFFDCDFE7);
+    rowLine = isDark ? const Color(0xFF2A2A2F) : const Color(0xFFE7E9EF);
     green = a;
     icon = a;
     greenDark = Color.lerp(a, Colors.black, 0.28)!;
-    greenSoft = Color.lerp(a, isDark ? const Color(0xFF1C1C20) : Colors.white, isDark ? 0.72 : 0.87)!;
-    logo = isDark ? const Color(0xFF2C2C32) : const Color(0xFF111114);
-    text = isDark ? const Color(0xFFF5F5F7) : const Color(0xFF111114);
-    sub = isDark ? const Color(0xFFA0A0A8) : const Color(0xFF6E6E76);
-    chevron = isDark ? const Color(0xFF6C6C74) : const Color(0xFFB9B9BF);
-    toggleOff = isDark ? const Color(0xFF3C3C43) : const Color(0xFFDCDCE1);
-    red = isDark ? const Color(0xFFFF6B62) : const Color(0xFFD9302C);
+    greenSoft = Color.lerp(a, isDark ? const Color(0xFF1A1A1D) : Colors.white, isDark ? 0.72 : 0.87)!;
+    logo = seed;
+    text = isDark ? const Color(0xFFF7F7F8) : const Color(0xFF111114);
+    sub = isDark ? const Color(0xFFB3B3BA) : const Color(0xFF5B5C66);
+    chevron = isDark ? const Color(0xFF85858D) : const Color(0xFF9798A2);
+    toggleOff = isDark ? const Color(0xFF47474D) : const Color(0xFFC6C9D2);
+    red = isDark ? const Color(0xFFFF7A72) : const Color(0xFFC62824);
     glassBorder = Colors.white.withAlpha(isDark ? 26 : 235);
     glassShine = Colors.white.withAlpha(isDark ? 10 : 60);
   }
@@ -194,8 +194,8 @@ BoxDecoration glass(double radius, {bool solid = false}) => BoxDecoration(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
         colors: VC.dark
-            ? (solid ? const [Color(0xF22C2C33), Color(0xF21F1F24)] : const [Color(0x2EFFFFFF), Color(0x14FFFFFF)])
-            : (solid ? const [Color(0xF7FFFFFF), Color(0xF0FBFBFD)] : const [Color(0xD9FFFFFF), Color(0x9EFFFFFF)]),
+            ? const [Color(0xF7202024), Color(0xF71A1A1D)]
+            : const [Color(0xFAFFFFFF), Color(0xF7FFFFFF)],
       ),
       borderRadius: BorderRadius.circular(radius),
       border: Border.all(color: VC.glassBorder, width: .8),
@@ -272,7 +272,7 @@ class ThemeCtl extends ChangeNotifier {
 
   Future<void> init() async {
     _p = await SharedPreferences.getInstance();
-    VC.dark = _p.getBool('zanoraDark') ?? false;
+    VC.dark = _p.getBool('zanoraDark') ?? true;
     await Look.I.init();
     VC.apply(VC.dark);
     _bars();
@@ -286,12 +286,6 @@ class ThemeCtl extends ChangeNotifier {
     _bars();
     await _p.setBool('zanoraDark', v);
     await Look.I.paint();
-    _all();
-  }
-
-  /// Another song gave other colours.
-  void recolour() {
-    VC.apply(VC.dark);
     _all();
   }
 
