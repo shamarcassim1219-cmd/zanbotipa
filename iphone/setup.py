@@ -40,8 +40,8 @@ print(s)
 f = runner / "Info.plist"
 p = plistlib.loads(f.read_bytes())
 p.update({
-    "CFBundleDisplayName": "Zanora",
-    "CFBundleName": "Zanora",
+    "CFBundleDisplayName": "Zonara",
+    "CFBundleName": "Zonara",
     "NSPhotoLibraryUsageDescription": "To choose photos and videos to send or to use in the tools.",
     "NSPhotoLibraryAddUsageDescription": "To save your downloads to Photos.",
     "NSCameraUsageDescription": "To take a photo or video to send.",
