@@ -190,19 +190,19 @@ jobs:
           set -euo pipefail
           mkdir -p out/Payload
           cp -R build/ios/iphoneos/Runner.app out/Payload/
-          cd out && zip -qry "Zanora-${{ steps.ver.outputs.v }}-${{ github.run_number }}.ipa" Payload && rm -rf Payload
-          cp Zanora-*.ipa Zanebot.ipa && ls -la   # one name that never changes: the download button of zanebot.online
+          cd out && zip -qry "Zonara-${{ steps.ver.outputs.v }}-${{ github.run_number }}.ipa" Payload && rm -rf Payload
+          cp Zonara-*.ipa Zanebot.ipa && ls -la   # one name that never changes: the download button of zanebot.online
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         continue-on-error: true   # only a spare copy: a full artifact storage must not stop the release
         with:
           name: zanebot-ipa-${{ matrix.mac }}
-          path: out/Zanora-*.ipa
+          path: out/Zonara-*.ipa
 
       - name: Hand over the test .ipa   # for the owner to try: no release
         if: github.ref == 'refs/heads/preview'
         run: |
-          mkdir /tmp/t && cp out/Zanora-*.ipa /tmp/t/ && cd /tmp/t && git init -q -b test-ipa-${{ matrix.mac }} && git add -A
+          mkdir /tmp/t && cp out/Zonara-*.ipa /tmp/t/ && cd /tmp/t && git init -q -b test-ipa-${{ matrix.mac }} && git add -A
           git -c user.name=build -c user.email=build@users.noreply.github.com commit -qm "test ${{ github.sha }}"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" test-ipa-${{ matrix.mac }}
 
@@ -212,7 +212,7 @@ jobs:
         with:
           tag_name: ios-v${{ steps.ver.outputs.v }}-${{ github.run_number }}
           target_commitish: ${{ github.sha }}
-          name: Zanora for iPhone ${{ steps.ver.outputs.v }} (${{ github.run_number }})
+          name: Zonara for iPhone ${{ steps.ver.outputs.v }} (${{ github.run_number }})
           files: out/*.ipa
 
       # What went wrong can be read on the branches "build-log-..." (nothing secret is in it)
