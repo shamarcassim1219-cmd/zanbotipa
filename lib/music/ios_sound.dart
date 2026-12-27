@@ -109,12 +109,93 @@ class IosSound {
       for (final f in ((j['streamingData'] as Map?)?['adaptiveFormats'] as List? ?? const []).cast<Map>())
         if ('${f['mimeType']}'.startsWith('audio/mp4') && '${f['mimeType']}'.contains('mp4a') && f['url'] != null && f['isDrc'] != true && (f['audioTrack'] as Map?)?['audioIsDefault'] != false) f,
     ]..sort((a, b) => ((a['bitrate'] as num?) ?? 0).compareTo((b['bitrate'] as num?) ?? 0));
+    final hls = '${(j['streamingData'] as Map?)?['hlsManifestUrl'] ?? ''}';
+    if (_ours(hls)) _lists[id] = (hls, int.tryParse('${(l.lastOrNull ?? const {})['approxDurationMs']}') ?? 0);
     if (l.isEmpty) throw StateError('no sound');
     final f = low ? l.first : l.last;
     return (Uri.parse('${f['url']}'), int.tryParse('${f['contentLength']}') ?? 0, int.tryParse('${f['approxDurationMs']}') ?? 0);
   }
 
+  // ---- the second way in the same answer: the song as a list of small parts. For when the file stops in the middle (V2Ray, other VPNs) ----
+  static final _lists = <String, (String, int)>{};
+  static DateTime _cutAt = DateTime(2000);
+  @visibleForTesting
+  static bool testCut = false; // only for the test: every file stops after its beginning
+
+  static bool _ours(String u) {
+    final x = Uri.tryParse(u);
+    return x != null && x.scheme == 'https' && (x.host.endsWith('.googlevideo.com') || x.host.endsWith('.youtube.com'));
+  }
+
+  /// Only the sound out of the list of all qualities: the best one.
+  @visibleForTesting
+  static String? soundOf(String master) {
+    String? best;
+    var top = -1;
+    for (final l in const LineSplitter().convert(master)) {
+      if (!l.startsWith('#EXT-X-MEDIA:') || !l.contains('TYPE=AUDIO')) continue;
+      final u = RegExp('URI="([^"]+)"').firstMatch(l)?[1], n = int.tryParse(RegExp('GROUP-ID="[^"0-9]*([0-9]+)').firstMatch(l)?[1] ?? '') ?? 0;
+      final score = n + (l.contains('DEFAULT=YES') ? 1000000 : 0);
+      if (u != null && score > top) (best, top) = (u, score);
+    }
+    return best;
+  }
+
+  static Future<Uint8List> _all(String u) async {
+    if (!_ours(u)) throw StateError('not from YouTube');
+    for (var go = 0;; go++) {
+      try {
+        final q = await _http.getUrl(Uri.parse(u)).timeout(const Duration(seconds: 15));
+        q.headers
+          ..set('User-Agent', _ua)
+          ..set('Accept-Encoding', 'identity');
+        final r = await q.close().timeout(const Duration(seconds: 15));
+        if (r.statusCode != 200) {
+          unawaited(r.drain<void>().catchError((_) {}));
+          throw HttpException('part ${r.statusCode}');
+        }
+        final b = BytesBuilder(copy: false);
+        await for (final x in r.timeout(const Duration(seconds: 15))) {
+          b.add(x);
+        }
+        return b.takeBytes();
+      } catch (e) {
+        if (go >= 3 || e is HttpException && e.message.startsWith('part 4')) rethrow;
+        await Future<void>.delayed(Duration(milliseconds: 500 * (go + 1)));
+      }
+    }
+  }
+
+  /// [begun]: the beginning of the song plays already, so the file is changed only when all of it is here.
+  static Future<void> _parts(String id, File to, bool begun, Future<void> Function(int ms) head) async {
+    final (list, ms) = _lists[id] ?? (throw StateError('no list'));
+    final u = soundOf(utf8.decode(await _all(list), allowMalformed: true)) ?? (throw StateError('no sound in the list'));
+    final parts = [for (final l in const LineSplitter().convert(utf8.decode(await _all(u), allowMalformed: true))) if (l.trim().isNotEmpty && !l.startsWith('#')) Uri.parse(u).resolve(l.trim()).toString()];
+    if (parts.isEmpty) throw StateError('empty list');
+    final out = begun ? File('${to.path}.2') : to;
+    final f = await out.open(mode: FileMode.write);
+    try {
+      var bytes = 0, told = begun;
+      for (var i = 0; i < parts.length; i += 4) {
+        for (final b in await Future.wait([for (final p in parts.skip(i).take(4)) _all(p)])) {
+          if (b.length < 10 || !(b[0] == 0x49 && b[1] == 0x44 && b[2] == 0x33 || b[0] == 0xFF && b[1] & 0xF6 == 0xF0)) throw StateError('not plain sound');
+          await f.writeFrom(b);
+          bytes += b.length;
+        }
+        await f.flush();
+        if (!told && bytes > 250 << 10 && i + 4 < parts.length) {
+          told = true;
+          unawaited(head(ms));
+        }
+      }
+    } finally {
+      await f.close();
+    }
+    if (begun) await out.rename(to.path);
+  }
+
   static Future<Uint8List> _piece(Uri u, int from, int to) async {
+    if (testCut && from > 0) throw const HttpException('sound 403');
     for (var go = 0;; go++) {
       try {
         final q = await _http.getUrl(u).timeout(const Duration(seconds: 20));
@@ -144,7 +225,21 @@ class IosSound {
 
   static Future<void> _get(String id, File to, bool low, Future<void> Function(int ms) head) async {
     Object? why;
-    var at = 0, whole = 0; // after a fault it goes on where it was
+    var at = 0, whole = 0, no = 0; // after a fault it goes on where it was
+    var begun = false;
+    // it stopped in the middle a short time ago on this network: the second way at once
+    if (DateTime.now().difference(_cutAt).inMinutes < 120) {
+      try {
+        await _find(id, low);
+        await _parts(id, to, false, (ms) {
+          begun = true;
+          return head(ms);
+        });
+        return;
+      } catch (e) {
+        _say('$id parts: $e');
+      }
+    }
     for (var go = 0; go < 4; go++) {
       final was = at;
       try {
@@ -165,7 +260,10 @@ class IosSound {
             }
             await f.writeFrom(b);
             await f.flush();
-            if (at == 0 && next < size) unawaited(head(ms));
+            if (at == 0 && next < size && !begun) {
+              begun = true;
+              unawaited(head(ms));
+            }
             at = next;
           }
         } finally {
@@ -175,6 +273,19 @@ class IosSound {
       } catch (e) {
         why = e;
         if (at > was) go = 0; // it came further: that counts as a new start
+        // a new address did not help either: the rest of the file is not given
+        if (e is HttpException && e.message == 'sound 403' && ++no > 1) {
+          _cutAt = DateTime.now();
+          try {
+            await _parts(id, to, begun, head);
+            return;
+          } catch (x) {
+            _say('$id parts: $x');
+            if (_isNet(x)) throw x;
+            why = const SongRefused('the rest is not given');
+            break;
+          }
+        }
         _say('$id try ${go + 1}: $e');
         if (e is SocketException && '$e'.contains('Failed host lookup')) break; // no internet
         if (e is SongRefused && go > 0) break; // asked again once, as somebody new

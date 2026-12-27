@@ -41,7 +41,36 @@ enum AacFile {
     return (a, b)
   }
 
+  private static let rates: [Double] = [96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000, 7350]
+
+  /// The other way YouTube gives a song: the AAC packets one behind the other, each with a short head of its own (ADTS).
+  private static func plain(_ p: UnsafeRawBufferPointer, _ to: URL) throws -> Int {
+    var i = 0, count = 0, kind = 2, rate = 15, chans = 0, sound = Data(capacity: p.count), sizes = Data()
+    while i + 10 <= p.count {
+      if p[i] == 0x49, p[i + 1] == 0x44, p[i + 2] == 0x33 { // "ID3": the time of a part, not sound
+        i += 10 + (Int(p[i + 6] & 0x7F) << 21 | Int(p[i + 7] & 0x7F) << 14 | Int(p[i + 8] & 0x7F) << 7 | Int(p[i + 9] & 0x7F))
+        continue
+      }
+      guard p[i] == 0xFF, p[i + 1] & 0xF6 == 0xF0 else { throw Bad.notSound }
+      let head = p[i + 1] & 1 == 1 ? 7 : 9, n = (Int(p[i + 3]) & 3) << 11 | Int(p[i + 4]) << 3 | Int(p[i + 5]) >> 5
+      guard n > head else { throw Bad.notSound }
+      if i + n > p.count { break } // the last one is not all here yet
+      if count == 0 { kind = Int(p[i + 2] >> 6) + 1; rate = Int(p[i + 2] >> 2) & 15; chans = Int(p[i + 2] & 1) << 2 | Int(p[i + 3] >> 6) }
+      let size = n - head
+      if size > 127 { sizes.append(UInt8(size >> 7 | 0x80)) }
+      sizes.append(UInt8(size & 0x7F))
+      sound.append(contentsOf: p[(i + head)..<(i + n)])
+      count += 1
+      i += n
+    }
+    guard count > 20, kind == 2, rate < 13, (1...2).contains(chans) else { throw Bad.notSound }
+    // what the engine wants to know about the sound, as it stands in an MP4 file
+    let about: [UInt8] = [3, 25, 0, 0, 0, 4, 17, 0x40, 0x15, 0, 0, 0, 0, 1, 0xF4, 0, 0, 1, 0xF4, 0, 5, 2, UInt8(kind << 3 | rate >> 1), UInt8((rate & 1) << 7 | chans << 3), 6, 1, 2]
+    return try save(sound, sizes, count, kind, false, rate, chans, Data(about), to)
+  }
+
   private static func pack(_ p: UnsafeRawBufferPointer, _ to: URL) throws -> Int {
+    if p.count > 10, (p[0] == 0x49 && p[1] == 0x44 && p[2] == 0x33) || (p[0] == 0xFF && p[1] & 0xF6 == 0xF0) { return try plain(p, to) }
     let top = boxes(p, 0, p.count)
     guard let moov = top.first(where: { $0.0 == "moov" }), let stsd = find(p, ["trak", "mdia", "minf", "stbl", "stsd"], moov.1, moov.2) else { throw Bad.notSound }
     // stsd: 8 bytes, then the entry: 8 bytes of box, 28 bytes about the sound, then the boxes in it
@@ -64,7 +93,6 @@ enum AacFile {
     var rate = (Int(p[conf]) & 7) << 1 | Int(p[conf + 1]) >> 7, chans = Int(p[conf + 1]) >> 3 & 15
     let fine = kind == 5 || kind == 29 // these kinds play twice as many frames, at twice the rate
     if fine { guard conf + 3 <= esds.2 else { throw Bad.notSound }; rate = (Int(p[conf + 1]) & 7) << 1 | Int(p[conf + 2]) >> 7 }
-    let rates: [Double] = [96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000, 7350]
     guard fine || kind == 2, rate < 13, (1...2).contains(chans) else { throw Bad.notSound }
 
     var usual = 0 // the size of a packet when a piece does not say it
@@ -110,6 +138,10 @@ enum AacFile {
       }
     }
     guard count > 20 else { throw Bad.notSound } // not made of pieces: the engine opens the file itself
+    return try save(sound, sizes, count, kind, fine, rate, chans, Data(p[(esds.1 + 4)..<esds.2]), to)
+  }
+
+  private static func save(_ sound: Data, _ sizes: Data, _ count: Int, _ kind: Int, _ fine: Bool, _ rate: Int, _ chans: Int, _ about: Data, _ to: URL) throws -> Int {
     let frames = fine ? 2048 : 1024
     var out = Data(capacity: sound.count + sizes.count + 256)
     func num<T: FixedWidthInteger>(_ x: T) { withUnsafeBytes(of: x.bigEndian) { out.append(contentsOf: $0) } }
@@ -119,8 +151,8 @@ enum AacFile {
     num(rates[rate].bitPattern)
     out.append(contentsOf: (kind == 29 ? "aacp" : fine ? "aach" : "aac ").utf8)
     num(UInt32(0)); num(UInt32(0)); num(UInt32(frames)); num(UInt32(kind == 29 ? 2 : chans)); num(UInt32(0))
-    box("kuki", esds.2 - esds.1 - 4)
-    out.append(contentsOf: p[(esds.1 + 4)..<esds.2])
+    box("kuki", about.count)
+    out.append(about)
     box("pakt", 24 + sizes.count)
     num(Int64(count)); num(Int64(count * frames)); num(Int32(0)); num(Int32(0))
     out.append(sizes)

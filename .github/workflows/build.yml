@@ -107,6 +107,8 @@ jobs:
           python3 iphone/setup.py
           cp iphone/test/music_main.dart lib/music_main.dart
           flutter pub get
+          mkdir -p test && cp iphone/test/sound_test.dart test/ && (flutter test test/sound_test.dart 2>&1 | tail -40 > /tmp/shot/sound.txt || true); rm -rf test
+          mkdir -p /tmp/aac && cp iphone/AacFile.swift /tmp/aac/ && cp iphone/test/aac.swift /tmp/aac/main.swift && (swiftc -swift-version 5 /tmp/aac/*.swift -o /tmp/aactest && /tmp/aactest iphone/test/frag.m4a iphone/test/uneven.m4a iphone/test/uneven.aac 100 /tmp/song_cut.aac /tmp/song_again.aac && /tmp/aactest /tmp/song_usual.m4a) >> /tmp/shot/sound.txt 2>&1 || true
           flutter build ios --simulator --debug -t lib/music_main.dart 2>&1 | tee /tmp/shot/music-build.txt
       - name: Play
         timeout-minutes: 20
