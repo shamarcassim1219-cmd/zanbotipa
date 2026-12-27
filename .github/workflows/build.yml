@@ -73,6 +73,12 @@ jobs:
             sleep 10; for f in ~/Library/Logs/DiagnosticReports/Runner*.ips; do [ -f "$f" ] && head -c 60000 "$f" > /tmp/shot/crash.txt; done
             grep -n '"symbol"' /tmp/shot/crash.txt | head -30; exit 1
           fi
+      - name: Notifications of messages
+        if: github.ref == 'refs/heads/preview'
+        run: |
+          ID=$(xcrun simctl list devices booted -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([p['udid'] for k in d for p in d[k]][0])")
+          BID=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' build/ios/iphonesimulator/Runner.app/Info.plist)
+          bash iphone/test/wa.sh "$ID" "$BID"
       - name: Keep the picture
         if: always()
         run: |

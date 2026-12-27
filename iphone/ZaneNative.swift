@@ -213,6 +213,8 @@ final class ZaneNative: NSObject, FlutterPlugin {
     case "waSetup":
       ZaneNotices.shared.waSetup(number: args["n"] as? String ?? "", key: args["key"] as? String ?? "", device: args["device"] as? String ?? "")
       result(true)
+    case "waHas":
+      result(ZaneNotices.shared.waHas(args["n"] as? String ?? ""))
     case "waHere":
       ZaneNotices.shared.waOpen(args["chat"] as? String ?? "")
       result(true)
@@ -570,6 +572,8 @@ final class ZaneNotices: NSObject, UNUserNotificationCenterDelegate {
     d.set(["n": number, "key": key, "device": device], forKey: Self.waKey)
     checkWa { _ in }
   }
+
+  func waHas(_ number: String) -> Bool { wa?["n"] == number }
 
   /// The chat on the screen gives no notification.
   func waOpen(_ chat: String) {
