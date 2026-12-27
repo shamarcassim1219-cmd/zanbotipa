@@ -208,7 +208,13 @@ final class ZaneNative: NSObject, FlutterPlugin {
       result(notices)
     case "notifSet":
       UserDefaults.standard.set(args["on"] as? Bool ?? true, forKey: "zane.notices")
-      if notices { ZaneNotices.shared.ready() }
+      if notices { ZaneNotices.shared.ready() } else { UNUserNotificationCenter.current().removeAllDeliveredNotifications() }
+      result(true)
+    case "waSetup":
+      ZaneNotices.shared.waSetup(number: args["n"] as? String ?? "", key: args["key"] as? String ?? "", device: args["device"] as? String ?? "")
+      result(true)
+    case "waHere":
+      ZaneNotices.shared.waOpen(args["chat"] as? String ?? "")
       result(true)
     case "dlProgress", "dlCancel":
       result(true)
@@ -429,6 +435,13 @@ final class ZaneNotices: NSObject, UNUserNotificationCenterDelegate {
   static func start() {
     _ = BGTaskScheduler.shared.register(forTaskWithIdentifier: task, using: .main) { shared.run($0) }
     UNUserNotificationCenter.current().delegate = shared
+    // Reply and Mark as read under the notification of a chat
+    UNUserNotificationCenter.current().setNotificationCategories([
+      UNNotificationCategory(identifier: "wa", actions: [
+        UNTextInputNotificationAction(identifier: "reply", title: "Reply", options: []),
+        UNNotificationAction(identifier: "read", title: "Mark as read", options: []),
+      ], intentIdentifiers: [], options: []),
+    ])
     let center = NotificationCenter.default
     center.addObserver(shared, selector: #selector(opened), name: UIApplication.didBecomeActiveNotification, object: nil)
     center.addObserver(shared, selector: #selector(closed), name: UIApplication.didEnterBackgroundNotification, object: nil)
@@ -540,7 +553,109 @@ final class ZaneNotices: NSObject, UNUserNotificationCenterDelegate {
     }
   }
 
+  // MARK: WhatsApp messages and online alerts (see server/bot/wapush.js)
+
+  private static let waKey = "zane.wa", waSeen = "zane.wa.seen"
+  private var here = "", waBusy = false
+  private var wa: [String: String]? { UserDefaults.standard.dictionary(forKey: Self.waKey) as? [String: String] }
+
+  /// An empty key = none of them any more on this phone.
+  func waSetup(number: String, key: String, device: String) {
+    let d = UserDefaults.standard
+    if number.isEmpty || key.isEmpty || device.isEmpty {
+      d.removeObject(forKey: Self.waKey)
+      d.removeObject(forKey: Self.waSeen)
+      return waClear { _ in true }
+    }
+    d.set(["n": number, "key": key, "device": device], forKey: Self.waKey)
+    checkWa { _ in }
+  }
+
+  /// The chat on the screen gives no notification.
+  func waOpen(_ chat: String) {
+    here = chat
+    if !chat.isEmpty { waClear { $0 == "wa:" + chat } }
+  }
+
+  private func waClear(_ which: @escaping (String) -> Bool) {
+    let center = UNUserNotificationCenter.current()
+    center.getDeliveredNotifications { list in
+      let ids = list.map { $0.request.identifier }.filter { $0.hasPrefix("wa:") && which($0) }
+      if !ids.isEmpty { center.removeDeliveredNotifications(withIdentifiers: ids) }
+    }
+  }
+
+  private func waCall(_ path: String, _ more: [String: Any], _ then: @escaping ([String: Any]?) -> Void) {
+    guard let me = wa else { return then(nil) }
+    var body: [String: Any] = more
+    for (k, v) in me { body[k] = v }
+    call("/api/wapush" + path, body: body, headers: [:], then)
+  }
+
+  private func checkWa(_ then: @escaping (Bool) -> Void) {
+    guard Self.on, wa != nil, !waBusy else { return then(true) }
+    waBusy = true
+    waCall("", [:]) { answer in
+      self.waBusy = false
+      if answer?["error"] as? String == "bad_key" {
+        self.waSetup(number: "", key: "", device: "")
+        return then(true)
+      }
+      guard let items = answer?["items"] as? [[String: Any]] else { return then(false) }
+      let old = UserDefaults.standard.dictionary(forKey: Self.waSeen) as? [String: NSNumber] ?? [:]
+      var seen: [String: NSNumber] = [:]
+      for item in items {
+        guard let chat = item["chat"] as? String, let at = item["at"] as? NSNumber else { continue }
+        seen[chat] = at
+        if at.int64Value <= (old[chat]?.int64Value ?? 0) { continue }
+        let jid = item["jid"] as? String ?? chat
+        if UIApplication.shared.applicationState == .active, chat == self.here { continue }
+        self.waShow(item, chat: chat, jid: jid)
+      }
+      UserDefaults.standard.set(seen, forKey: Self.waSeen)
+      self.waClear { id in seen[String(id.dropFirst(3))] == nil }
+      then(true)
+    }
+  }
+
+  private func waShow(_ item: [String: Any], chat: String, jid: String) {
+    let msgs = item["msgs"] as? [[String: Any]] ?? []
+    let group = item["group"] as? Bool ?? false
+    let content = UNMutableNotificationContent()
+    content.title = item["title"] as? String ?? "WhatsApp"
+    content.body = msgs.suffix(4).map { m in
+      let who = m["who"] as? String ?? ""
+      return (group && !who.isEmpty ? who + ": " : "") + (m["text"] as? String ?? "")
+    }.joined(separator: "\n")
+    content.sound = .default
+    content.threadIdentifier = "wa:" + chat
+    content.userInfo = ["open": "wa:chat:" + jid, "chat": chat]
+    if item["reply"] as? Bool == true { content.categoryIdentifier = "wa" }
+    let show = {
+      UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "wa:" + chat, content: content, trigger: nil), withCompletionHandler: nil)
+    }
+    guard item["face"] as? Bool == true, let me = wa, let url = URL(string: Self.server + "/api/wapush/face") else { return show() }
+    var body: [String: Any] = ["chat": jid]
+    for (k, v) in me { body[k] = v }
+    var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 6)
+    request.httpMethod = "POST"
+    request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+    request.httpBody = try? JSONSerialization.data(withJSONObject: body)
+    URLSession.shared.dataTask(with: request) { data, response, _ in
+      if (response as? HTTPURLResponse)?.statusCode == 200, let data = data, UIImage(data: data) != nil {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".jpg")
+        if (try? data.write(to: file)) != nil, let photo = try? UNNotificationAttachment(identifier: "face", url: file, options: nil) { content.attachments = [photo] }
+      }
+      DispatchQueue.main.async { show() }
+    }.resume()
+  }
+
+  /// Both kinds: what Shamzzz sends, and the chats.
   private func check(_ then: @escaping (Bool) -> Void) {
+    checkWa { chats in self.checkNews { news in then(chats && news) } }
+  }
+
+  private func checkNews(_ then: @escaping (Bool) -> Void) {
     if busy { return then(true) }
     busy = true
     hello { ok in
@@ -573,7 +688,18 @@ final class ZaneNotices: NSObject, UNUserNotificationCenterDelegate {
 
   /// A tap: the Dart side asks for the page when the app comes to the front (pendingRoute).
   func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler completionHandler: @escaping () -> Void) {
-    route = response.notification.request.content.userInfo["open"] as? String
+    let info = response.notification.request.content.userInfo
+    if let chat = info["chat"] as? String, ["reply", "read"].contains(response.actionIdentifier) {
+      let words = (response as? UNTextInputNotificationResponse)?.userText ?? ""
+      let reply = response.actionIdentifier == "reply"
+      if reply && words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return completionHandler() }
+      waCall(reply ? "/reply" : "/read", reply ? ["chat": chat, "text": words] : ["chat": chat]) { answer in
+        if reply, answer?["ok"] as? Bool != true { Self.show(id: "wa-not-sent", title: "Not sent", text: "Tap to open the chat", open: info["open"] as? String ?? "") }
+        completionHandler()
+      }
+      return
+    }
+    if response.actionIdentifier != UNNotificationDismissActionIdentifier { route = info["open"] as? String }
     completionHandler()
   }
 }

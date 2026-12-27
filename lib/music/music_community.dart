@@ -2,12 +2,12 @@ part of 'music_page.dart';
 
 /// The channels of the Community: the same names and order as on the server (community.js).
 const _chans = {
-  'news': ('News', Icons.campaign_rounded, Color(0xFFE0612A)),
-  'general': ('General', Icons.chat_bubble_rounded, Color(0xFF5A3FD0)),
-  'music': ('Music', Icons.music_note_rounded, Color(0xFFC92F6D)),
-  'help': ('Help', Icons.help_rounded, Color(0xFF2168CF)),
-  'ideas': ('Ideas', Icons.lightbulb_rounded, Color(0xFF96660A)),
-  'bugs': ('Bugs', Icons.bug_report_rounded, Color(0xFFC0392F)),
+  'news': ('News', Icons.campaign_rounded),
+  'general': ('General', Icons.chat_bubble_rounded),
+  'music': ('Music', Icons.music_note_rounded),
+  'help': ('Help', Icons.help_rounded),
+  'ideas': ('Ideas', Icons.lightbulb_rounded),
+  'bugs': ('Bugs', Icons.bug_report_rounded),
 };
 const _likes = ['❤️', '😂', '🔥', '👍', '😮', '😢'];
 
@@ -66,9 +66,9 @@ class _Sides extends StatelessWidget {
                         curve: Curves.easeOut,
                         height: 46,
                         alignment: Alignment.center,
-                        decoration: BoxDecoration(color: i == at ? VC.text : VC.text.withAlpha(0), borderRadius: BorderRadius.circular(23)),
+                        decoration: BoxDecoration(color: i == at ? VC.green : VC.green.withAlpha(0), borderRadius: BorderRadius.circular(23)),
                         child: Row(mainAxisSize: MainAxisSize.min, children: [
-                          Flexible(child: Text(t, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: i == at ? VC.bg : VC.text))),
+                          Flexible(child: Text(t, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: i == at ? VC.on : VC.text))),
                           if (i == 1 && friendsNew > 0) Padding(padding: const EdgeInsets.only(left: 7), child: _Count(friendsNew, size: 20)),
                         ]),
                       ),
@@ -145,13 +145,13 @@ class _ChanList extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 6),
         child: Column(children: [
           for (final c in l)
-            if (_chans[c['id']] case final (String, IconData, Color) x)
+            if (_chans[c['id']] case final (String, IconData) x)
               InkWell(
                 onTap: () => open('${c['id']}'),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 9),
                   child: Row(children: [
-                    Container(width: 48, height: 48, decoration: BoxDecoration(color: x.$3, borderRadius: BorderRadius.circular(17)), child: Icon(x.$2, color: _white, size: 25)),
+                    AppIcon(x.$2, VC.icon, size: 48),
                     const SizedBox(width: 13),
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -512,7 +512,7 @@ class _ChannelPageState extends State<ChannelPage> with WidgetsBindingObserver {
               child: Row(children: [
                 GlassRound(Icons.arrow_back_ios_new_rounded, tx('Back'), () => Navigator.of(context).pop()),
                 const SizedBox(width: 12),
-                Container(width: 44, height: 44, decoration: BoxDecoration(color: x.$3, borderRadius: BorderRadius.circular(16)), child: Icon(x.$2, color: _white, size: 24)),
+                AppIcon(x.$2, VC.icon, size: 44),
                 const SizedBox(width: 11),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -536,7 +536,7 @@ class _ChannelPageState extends State<ChannelPage> with WidgetsBindingObserver {
                   : !_loaded
                       ? Center(child: CircularProgressIndicator(color: VC.green))
                       : _msgs.isEmpty
-                          ? Center(child: Container(width: 92, height: 92, decoration: BoxDecoration(color: x.$3.withAlpha(34), shape: BoxShape.circle), child: Icon(x.$2, size: 46, color: x.$3)))
+                          ? Center(child: AppIcon(x.$2, VC.icon, size: 92))
                           : ListView.builder(
                               controller: _sc,
                               reverse: true,
@@ -604,7 +604,7 @@ class _ChannelPageState extends State<ChannelPage> with WidgetsBindingObserver {
                   ),
                 ),
                 const SizedBox(width: 8),
-                Tooltip(message: empty ? tx('Voice message') : tr('send'), child: Material(color: VC.green, shape: const CircleBorder(), child: InkWell(customBorder: const CircleBorder(), onTap: empty ? _startRec : _sendText, child: SizedBox(width: 53, height: 53, child: Icon(empty ? Icons.mic_rounded : Icons.send_rounded, color: _white, size: 25))))),
+                Tooltip(message: empty ? tx('Voice message') : tr('send'), child: Material(color: VC.green, shape: CircleBorder(), child: InkWell(customBorder: CircleBorder(), onTap: empty ? _startRec : _sendText, child: SizedBox(width: 53, height: 53, child: Icon(empty ? Icons.mic_rounded : Icons.send_rounded, color: VC.on, size: 25))))),
               ]),
       ),
     ]);
@@ -645,7 +645,7 @@ class _ComBubble extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final me = m['me'] == true, k = '${m['k']}', role = '${by['role'] ?? ''}', ink = me ? _white : VC.text, words = '${m['text'] ?? ''}', id = '${m['id']}';
+    final me = m['me'] == true, k = '${m['k']}', role = '${by['role'] ?? ''}', ink = me ? VC.on : VC.text, words = '${m['text'] ?? ''}', id = '${m['id']}';
     final maxW = MediaQuery.sizeOf(context).width * .74, likes = ((m['likes'] as List?) ?? const []).cast<Map>();
     Widget body;
     if (k == 'gone' || k == 'hidden') {
@@ -663,7 +663,7 @@ class _ComBubble extends StatelessWidget {
             const SizedBox(width: 11),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(s.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 16, height: 1.2, fontWeight: FontWeight.w700, color: ink)), Text(s.artist, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, height: 1.25, color: ink.withAlpha(180)))])),
             const SizedBox(width: 6),
-            Container(width: 42, height: 42, decoration: BoxDecoration(color: me ? _white : VC.text, shape: BoxShape.circle), child: on ? Center(child: _Bars(on: true, tall: 15, color: me ? const Color(0xFF111114) : VC.bg)) : Icon(Icons.play_arrow_rounded, color: me ? const Color(0xFF111114) : VC.bg, size: 26)),
+            Container(width: 42, height: 42, decoration: BoxDecoration(color: me ? VC.on : VC.text, shape: BoxShape.circle), child: on ? Center(child: _Bars(on: true, tall: 15, color: me ? Color(0xFF111114) : VC.bg)) : Icon(Icons.play_arrow_rounded, color: me ? Color(0xFF111114) : VC.bg, size: 26)),
           ]),
         ),
       );
