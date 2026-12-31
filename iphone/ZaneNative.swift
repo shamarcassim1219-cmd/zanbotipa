@@ -18,6 +18,7 @@ final class ZaneNative: NSObject, FlutterPlugin {
   private static var shared: ZaneNative?
   private let monitor = NWPathMonitor()
   private var online = true
+  private var line = "", sum = ""
   private var login: ASWebAuthenticationSession?
   private var preview: URL?
   private var contact: FlutterResult?
@@ -25,8 +26,24 @@ final class ZaneNative: NSObject, FlutterPlugin {
   static func register(with registrar: FlutterPluginRegistrar) {
     let me = ZaneNative()
     shared = me
+    let steady = FlutterMethodChannel(name: "zane/steady", binaryMessenger: registrar.messenger())
+    steady.setMethodCallHandler { c, result in
+      c.method == "line" ? result(me.line) : result(FlutterMethodNotImplemented)
+    }
     me.monitor.pathUpdateHandler = { path in
-      DispatchQueue.main.async { me.online = path.status == .satisfied }
+      let on = path.status == .satisfied
+      let kinds = path.availableInterfaces
+      // with a VPN the way itself is of another kind, so all that are there are looked at
+      let line = !on ? "none" : path.usesInterfaceType(.wifi) || kinds.contains { $0.type == .wifi } ? "wifi" : "cell"
+      let sum = line + kinds.map { $0.name }.joined(separator: ",")
+      DispatchQueue.main.async {
+        let was = me.sum
+        me.online = on
+        me.line = line
+        me.sum = sum
+        // another line (Wi-Fi, a VPN, Airplane mode off again): open requests are asked again at once
+        if on, !was.isEmpty, was != sum { steady.invokeMethod("net", arguments: nil) }
+      }
     }
     me.monitor.start(queue: DispatchQueue(label: "zane.network"))
     let routes: [(String, (FlutterMethodCall, @escaping FlutterResult) -> Void)] = [
