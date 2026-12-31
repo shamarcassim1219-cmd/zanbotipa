@@ -150,6 +150,10 @@ final class ZaneNative: NSObject, FlutterPlugin {
   private func update(_ call: FlutterMethodCall, _ result: @escaping FlutterResult) {
     switch call.method {
     case "versionCode": result(Self.build())
+    case "versionName": result(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")
+    case "keep":
+      let a = call.arguments as? [String: Any] ?? [:]
+      ChatStore.ask(a["what"] as? String ?? "", acc: a["acc"] as? String ?? "", chat: a["chat"] as? String ?? "", text: a["text"] as? String ?? "") { result($0) }
     case "cacheDir": result(FileManager.default.temporaryDirectory.path)
     case "pendingRoute":
       // the main page is open: from now on this phone may show notices
@@ -557,28 +561,60 @@ final class ZaneNotices: NSObject, UNUserNotificationCenterDelegate {
 
   // MARK: WhatsApp messages and online alerts (see server/bot/wapush.js)
 
-  private static let waKey = "zane.wa", waSeen = "zane.wa.seen"
+  private static let waKey = "zane.wa", waAll = "zane.wa.all", waDev = "zane.wa.device", waCur = "zane.wa.now", waSeen = "zane.wa.seen"
   private var here = "", waBusy = false
-  private var wa: [String: String]? { UserDefaults.standard.dictionary(forKey: Self.waKey) as? [String: String] }
 
-  /// An empty key = none of them any more on this phone.
-  func waSetup(number: String, key: String, device: String) {
+  /// number -> key. An older build kept one of them only.
+  private var wa: [String: String] {
     let d = UserDefaults.standard
-    if number.isEmpty || key.isEmpty || device.isEmpty {
-      d.removeObject(forKey: Self.waKey)
-      d.removeObject(forKey: Self.waSeen)
-      return waClear { _ in true }
-    }
-    d.set(["n": number, "key": key, "device": device], forKey: Self.waKey)
-    checkWa { _ in }
+    var all = d.dictionary(forKey: Self.waAll) as? [String: String] ?? [:]
+    if let old = d.dictionary(forKey: Self.waKey) as? [String: String], let n = old["n"], let key = old["key"], all[n] == nil { all[n] = key }
+    return all
+  }
+  private var waDevice: String {
+    let d = UserDefaults.standard
+    return d.string(forKey: Self.waDev) ?? (d.dictionary(forKey: Self.waKey) as? [String: String])?["device"] ?? ""
+  }
+  /// When the last message of a chat was shown: "number|chat".
+  private var waTimes: [String: NSNumber] {
+    let old = (UserDefaults.standard.dictionary(forKey: Self.waKey) as? [String: String])?["n"] ?? ""
+    var out: [String: NSNumber] = [:]
+    for (k, v) in UserDefaults.standard.dictionary(forKey: Self.waSeen) as? [String: NSNumber] ?? [:] { out[k.contains("|") ? k : old + "|" + k] = v }
+    return out
   }
 
-  func waHas(_ number: String) -> Bool { wa?["n"] == number }
+  /// No number = none of them any more on this phone; a number without a key = that account only. The one told last is on the screen.
+  func waSetup(number: String, key: String, device: String) {
+    let d = UserDefaults.standard
+    var all = wa
+    if !number.isEmpty, !key.isEmpty, !device.isEmpty {
+      let times = waTimes
+      all[number] = key
+      d.set(all, forKey: Self.waAll)
+      d.set(device, forKey: Self.waDev)
+      d.set(number, forKey: Self.waCur)
+      d.set(times, forKey: Self.waSeen)
+      d.removeObject(forKey: Self.waKey)
+      return checkWa { _ in }
+    }
+    if !number.isEmpty {
+      all[number] = nil
+      d.set(all, forKey: Self.waAll)
+      if (d.dictionary(forKey: Self.waKey) as? [String: String])?["n"] == number { d.removeObject(forKey: Self.waKey) }
+      waClear { $0.hasPrefix("wa:" + number + "|") }
+    }
+    if number.isEmpty || all.isEmpty {
+      for k in [Self.waKey, Self.waAll, Self.waCur, Self.waSeen] { d.removeObject(forKey: k) }
+      waClear { _ in true }
+    }
+  }
+
+  func waHas(_ number: String) -> Bool { wa[number] != nil }
 
   /// The chat on the screen gives no notification.
   func waOpen(_ chat: String) {
     here = chat
-    if !chat.isEmpty { waClear { $0 == "wa:" + chat } }
+    if !chat.isEmpty { waClear { [now = UserDefaults.standard.string(forKey: Self.waCur) ?? ""] in $0 == "wa:" + now + "|" + chat } }
   }
 
   private func waClear(_ which: @escaping (String) -> Bool) {
@@ -589,40 +625,47 @@ final class ZaneNotices: NSObject, UNUserNotificationCenterDelegate {
     }
   }
 
-  private func waCall(_ path: String, _ more: [String: Any], _ then: @escaping ([String: Any]?) -> Void) {
-    guard let me = wa else { return then(nil) }
-    var body: [String: Any] = more
-    for (k, v) in me { body[k] = v }
-    call("/api/wapush" + path, body: body, headers: [:], then)
+  private func waCall(_ number: String, _ path: String, _ more: [String: Any], _ then: @escaping ([String: Any]?) -> Void) {
+    guard let key = wa[number] else { return then(nil) }
+    call("/api/wapush" + path, body: more.merging(["n": number, "key": key, "device": waDevice]) { _, b in b }, headers: [:], then)
   }
 
+  /// Every account of this phone, one after the other.
   private func checkWa(_ then: @escaping (Bool) -> Void) {
-    guard Self.on, wa != nil, !waBusy else { return then(true) }
+    guard Self.on, !wa.isEmpty, !waBusy else { return then(true) }
     waBusy = true
-    waCall("", [:]) { answer in
-      self.waBusy = false
+    var left = wa.keys.sorted(), good = true
+    func next() {
+      guard let n = left.popLast() else { waBusy = false; return then(good) }
+      checkOne(n) { ok in good = good && ok; next() }
+    }
+    next()
+  }
+
+  private func checkOne(_ n: String, _ then: @escaping (Bool) -> Void) {
+    waCall(n, "", [:]) { answer in
       if answer?["error"] as? String == "bad_key" {
-        self.waSetup(number: "", key: "", device: "")
+        self.waSetup(number: n, key: "", device: "")
         return then(true)
       }
-      guard let items = answer?["items"] as? [[String: Any]] else { return then(false) }
-      let old = UserDefaults.standard.dictionary(forKey: Self.waSeen) as? [String: NSNumber] ?? [:]
-      var seen: [String: NSNumber] = [:]
+      guard let items = answer?["items"] as? [[String: Any]], self.wa[n] != nil else { return then(false) }
+      let old = self.waTimes, now = UserDefaults.standard.string(forKey: Self.waCur) ?? n
+      var seen = old.filter { !$0.key.hasPrefix(n + "|") }
       for item in items {
         guard let chat = item["chat"] as? String, let at = item["at"] as? NSNumber else { continue }
-        seen[chat] = at
-        if at.int64Value <= (old[chat]?.int64Value ?? 0) { continue }
-        let jid = item["jid"] as? String ?? chat
-        if UIApplication.shared.applicationState == .active, chat == self.here { continue }
-        self.waShow(item, chat: chat, jid: jid)
+        let id = n + "|" + chat
+        seen[id] = at
+        if at.int64Value <= (old[id]?.int64Value ?? 0) { continue }
+        if UIApplication.shared.applicationState == .active, chat == self.here, n == now { continue }
+        self.waShow(item, number: n, chat: chat, jid: item["jid"] as? String ?? chat)
       }
       UserDefaults.standard.set(seen, forKey: Self.waSeen)
-      self.waClear { id in seen[String(id.dropFirst(3))] == nil }
+      self.waClear { id in id.hasPrefix("wa:" + n + "|") && seen[String(id.dropFirst(3))] == nil }
       then(true)
     }
   }
 
-  private func waShow(_ item: [String: Any], chat: String, jid: String) {
+  private func waShow(_ item: [String: Any], number: String, chat: String, jid: String) {
     let msgs = item["msgs"] as? [[String: Any]] ?? []
     let group = item["group"] as? Bool ?? false
     let content = UNMutableNotificationContent()
@@ -632,15 +675,15 @@ final class ZaneNotices: NSObject, UNUserNotificationCenterDelegate {
       return (group && !who.isEmpty ? who + ": " : "") + (m["text"] as? String ?? "")
     }.joined(separator: "\n")
     content.sound = .default
-    content.threadIdentifier = "wa:" + chat
-    content.userInfo = ["open": "wa:chat:" + jid, "chat": chat]
+    content.threadIdentifier = "wa:" + number + "|" + chat
+    if wa.count > 1 { content.subtitle = "+" + number }   // which of the accounts
+    content.userInfo = ["open": "wa:chat:" + number + "|" + jid, "chat": chat, "n": number]
     if item["reply"] as? Bool == true { content.categoryIdentifier = "wa" }
     let show = {
-      UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "wa:" + chat, content: content, trigger: nil), withCompletionHandler: nil)
+      UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "wa:" + number + "|" + chat, content: content, trigger: nil), withCompletionHandler: nil)
     }
-    guard item["face"] as? Bool == true, let me = wa, let url = URL(string: Self.server + "/api/wapush/face") else { return show() }
-    var body: [String: Any] = ["chat": jid]
-    for (k, v) in me { body[k] = v }
+    guard item["face"] as? Bool == true, let key = wa[number], let url = URL(string: Self.server + "/api/wapush/face") else { return show() }
+    let body: [String: Any] = ["chat": jid, "n": number, "key": key, "device": waDevice]
     var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 6)
     request.httpMethod = "POST"
     request.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -697,13 +740,102 @@ final class ZaneNotices: NSObject, UNUserNotificationCenterDelegate {
       let words = (response as? UNTextInputNotificationResponse)?.userText ?? ""
       let reply = response.actionIdentifier == "reply"
       if reply && words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return completionHandler() }
-      waCall(reply ? "/reply" : "/read", reply ? ["chat": chat, "text": words] : ["chat": chat]) { answer in
-        if reply, answer?["ok"] as? Bool != true { Self.show(id: "wa-not-sent", title: "Not sent", text: "Tap to open the chat", open: info["open"] as? String ?? "") }
-        completionHandler()
+      // a notification of an older build has no number in it
+      let n = info["n"] as? String ?? UserDefaults.standard.string(forKey: Self.waCur) ?? wa.keys.first ?? ""
+      // with a name the server takes the same words only once, so they can be sent again when no answer came
+      let body: [String: Any] = reply ? ["chat": chat, "text": words, "cid": UUID().uuidString] : ["chat": chat]
+      func go(_ left: Int) {
+        waCall(n, reply ? "/reply" : "/read", body) { answer in
+          if answer == nil, left > 0 { return DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { go(left - 1) } }
+          if reply, answer?["ok"] as? Bool != true { Self.show(id: "wa-not-sent", title: "Not sent", text: words, open: info["open"] as? String ?? "") }
+          completionHandler()
+        }
       }
+      go(reply ? 1 : 0)
       return
     }
     if response.actionIdentifier != UNNotificationDismissActionIdentifier { route = info["open"] as? String }
     completionHandler()
+  }
+}
+
+// MARK: - the chats of this phone
+
+/// The phone's own copy of the chats, one file for each: chats/<account>/<chat>, as ChatStore.kt on Android. Every file is encrypted
+/// (AES-GCM) with a key that stays in the keychain of this phone, and none of them goes into a backup.
+enum ChatStore {
+  private static let most = 400
+  private static let work = DispatchQueue(label: "zane.chats", qos: .userInitiated)
+  private static var key: SymmetricKey?
+  private static var root: URL { FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("chats", isDirectory: true) }
+
+  private static func safe(_ s: String) -> Bool { s.isEmpty || s.range(of: "^[a-f0-9]{8,64}$", options: .regularExpression) != nil }
+
+  private static func fileKey() throws -> SymmetricKey {
+    if let k = key { return k }
+    let base: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "zane.chats", kSecAttrAccount as String: "k"]
+    var item: CFTypeRef?
+    let status = SecItemCopyMatching(base.merging([kSecReturnData as String: true]) { a, _ in a } as CFDictionary, &item)
+    if status == errSecSuccess, let d = item as? Data, d.count == 32 {
+      let k = SymmetricKey(data: d)
+      key = k
+      return k
+    }
+    // a locked phone is not "there is none": the files stay
+    guard status == errSecItemNotFound || status == errSecSuccess else { throw NSError(domain: NSOSStatusErrorDomain, code: Int(status)) }
+    SecItemDelete(base as CFDictionary)
+    try? FileManager.default.removeItem(at: root)
+    let k = SymmetricKey(size: .bits256)
+    let add = base.merging([kSecValueData as String: k.withUnsafeBytes { Data($0) }, kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly]) { a, _ in a }
+    let made = SecItemAdd(add as CFDictionary, nil)
+    guard made == errSecSuccess else { throw NSError(domain: NSOSStatusErrorDomain, code: Int(made)) }
+    key = k
+    return k
+  }
+
+  private static func read(_ acc: String, _ chat: String) throws -> String? {
+    let f = root.appendingPathComponent(acc).appendingPathComponent(chat)
+    guard let d = try? Data(contentsOf: f) else { return nil }
+    let k = try fileKey()
+    guard let box = try? AES.GCM.SealedBox(combined: d), let t = try? AES.GCM.open(box, using: k, authenticating: Data("\(acc)/\(chat)".utf8)) else {
+      try? FileManager.default.removeItem(at: f)
+      return nil
+    }
+    return String(data: t, encoding: .utf8)
+  }
+
+  private static func write(_ acc: String, _ chat: String, _ text: String) throws {
+    let k = try fileKey(), m = FileManager.default
+    let dir = root.appendingPathComponent(acc, isDirectory: true)
+    try m.createDirectory(at: dir, withIntermediateDirectories: true)
+    var top = root, no = URLResourceValues()
+    no.isExcludedFromBackup = true
+    try? top.setResourceValues(no)
+    guard let d = try AES.GCM.seal(Data(text.utf8), using: k, authenticating: Data("\(acc)/\(chat)".utf8)).combined else { return }
+    try d.write(to: dir.appendingPathComponent(chat), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+    let all = try m.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.contentModificationDateKey])
+    if all.count > most {
+      let at = { (u: URL) in (try? u.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? .distantPast }
+      for u in all.sorted(by: { at($0) < at($1) }).prefix(all.count - most) { try? m.removeItem(at: u) }
+    }
+  }
+
+  /// what: get | put | drop (one chat, one account when chat is empty, everything when acc is empty too).
+  static func ask(_ what: String, acc: String, chat: String, text: String, _ answer: @escaping (Any?) -> Void) {
+    guard safe(acc), safe(chat) else { return answer(nil) }
+    work.async {
+      var out: Any?
+      do {
+        switch what {
+        case "get": out = try read(acc, chat)
+        case "put": if !acc.isEmpty, !chat.isEmpty { try write(acc, chat, text) }
+        case "drop":
+          let u = acc.isEmpty ? root : chat.isEmpty ? root.appendingPathComponent(acc) : root.appendingPathComponent(acc).appendingPathComponent(chat)
+          try? FileManager.default.removeItem(at: u)
+        default: break
+        }
+      } catch { NSLog("ZonaraChats %@: %@", what, "\(error)") }
+      DispatchQueue.main.async { answer(out) }
+    }
   }
 }
