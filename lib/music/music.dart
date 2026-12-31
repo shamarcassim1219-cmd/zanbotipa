@@ -103,6 +103,7 @@ class Music extends ChangeNotifier {
   final _since = Stopwatch();
   String _radioFor = '';
   int _bad = 0; // songs in a row that could not be played
+  int _vpn = 0; // how often in a row YouTube refused a song to the VPN server
 
   Future<void> start() async {
     if (_started) return;
@@ -128,6 +129,7 @@ class Music extends ChangeNotifier {
     if (isIos) IosSound.start();
     unawaited(_sendSound());
     unawaited(Social.I.look());
+    warm(recent.take(1));
     _sub ??= _ev.receiveBroadcastStream().listen((e) => _event(e as Map), onError: (_) {});
     try {
       // Zanebot was closed while the music went on: the list is still in the player
@@ -137,6 +139,12 @@ class Music extends ChangeNotifier {
         _event(s);
       }
     } catch (_) {}
+  }
+
+  /// These songs are looked at now: their addresses are asked for before the tap, so that they begin at once.
+  void warm(Iterable<Song> l) {
+    if (isIos) return;
+    unawaited(_ch.invokeMethod<void>('warm', {'ids': [for (final s in l.take(3)) if (!s.isLocal) s.id]}).catchError((_) {}));
   }
 
   @visibleForTesting
@@ -179,7 +187,7 @@ class Music extends ChangeNotifier {
     _since.reset();
     pos.value = _basePos;
     playing && !loading ? _run() : _halt();
-    if (playing && !loading && _basePos > 1500) _bad = 0;
+    if (playing && !loading && _basePos > 1500) _bad = _vpn = 0;
     if (now != null && now != was) {
       _changed(now!);
       if (Jam.I.on && was != null && i == _jamAt + 1) unawaited(_jamDone());
@@ -226,9 +234,12 @@ class Music extends ChangeNotifier {
       if (now?.id != id || touch != _touch) return;
     }
     if (why == 'vpn') {
-      // the next song would not come either: it stays on this one, so that it can be started again after the change
-      note = tx('This VPN server is too busy for songs. Choose another server in your VPN.');
-      return;
+      // YouTube refuses some songs to a busy VPN server and gives others: another version, then the next songs. After a few it stops and says why.
+      if (Jam.I.on || ++_vpn > 6) {
+        note = tx('YouTube gives no songs to this VPN server. Choose another server.');
+        notifyListeners();
+        return;
+      }
     }
     // the same song is often there a second time, and that one can be played
     final s = now;
@@ -246,7 +257,7 @@ class Music extends ChangeNotifier {
       } catch (_) {}
       if (now != s) return;
     }
-    note = tx('This song cannot be played now.');
+    note = tx(why == 'vpn' ? 'Not given to this VPN server. Trying the next song.' : 'This song cannot be played now.');
     notifyListeners();
     await _skip();
   }
@@ -435,7 +446,7 @@ class Music extends ChangeNotifier {
     _unshuffled = null;
     _radioFor = '';
     mood = Mood.any;
-    _bad = 0;
+    _bad = _vpn = 0;
     note = null;
     playing = loading = true;
     dur = now!.ms;
@@ -466,13 +477,21 @@ class Music extends ChangeNotifier {
         l.addAll(got.where((s) => !queue.contains(s) && !l.contains(s) && !Taste.I.known(s.id) && (s.ms == 0 || s.ms < 900000)));
         seed = got.reversed.map((s) => s.id).firstWhere((x) => !asked.contains(x), orElse: () => '');
       }
+      // the neighbours of a song this person loves come in between: the list keeps to the own vibe and does not drift away
+      final love = mood == Mood.any && !queue.last.isLocal ? Vibe.now.anchor(queue.last) : null;
+      if (love != null && !asked.contains(love.id)) {
+        final more = (await MusicApi.radio(love.id).catchError((_) => <Song>[])).where((s) => !queue.contains(s) && !l.contains(s) && !Taste.I.known(s.id) && (s.ms == 0 || s.ms < 900000)).take(12).toList();
+        for (final (i, s) in more.indexed) {
+          l.insert(min(2 + i * 3, l.length), s);
+        }
+      }
       if (mood != Mood.any) l.addAll((await _moodSongs()).where((s) => !queue.contains(s) && !l.contains(s) && !Taste.I.known(s.id)));
       if (mood == Mood.any && !queue.last.isLocal) await Feel.learn(queue.last);
       if (queue.isEmpty) return;
-      final close = Feel.near(queue.last, l, mood);
+      final close = Vibe.now.order(Feel.near(queue.last, l, mood).take(40).toList());
       l
         ..clear()
-        ..addAll(close.take(25));
+        ..addAll(close.take(15)); // not too many: a skip changes what comes after them
       if (l.isEmpty || queue.isEmpty || queue.last.id != from) return;
       queue = [...queue, ...l];
       notifyListeners();
@@ -499,7 +518,8 @@ class Music extends ChangeNotifier {
     try {
       final got = <Song>{...(await MusicApi.radio(n.isLocal ? (recent.where((s) => !s.isLocal).firstOrNull?.id ?? '') : n.id).catchError((_) => <Song>[])), if (m != Mood.any) ...await _moodSongs()};
       if (now != n || mood != m) return;
-      final l = Feel.near(n, got.where((s) => s != n && !Taste.I.known(s.id) && (s.ms == 0 || s.ms < 900000)).toList(), m).take(25).toList();
+      final l = Feel.near(n, got.where((s) => s != n && !Taste.I.known(s.id) && (s.ms == 0 || s.ms < 900000)).toList(), m).take(40).toList();
+      l.replaceRange(0, l.length, Vibe.now.order(l).take(25).toList());
       if (l.isEmpty) return;
       queue = [...queue.sublist(0, at + 1), ...l];
       _unshuffled = null;

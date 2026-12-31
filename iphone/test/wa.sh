@@ -22,7 +22,11 @@ r('  static func start() {\n','''  static func start() {
 open(f,'w').write(s)
 P
 /usr/libexec/PlistBuddy -c 'Add :NSAppTransportSecurity dict' -c 'Add :NSAppTransportSecurity:NSAllowsArbitraryLoads bool true' ios/Runner/Info.plist
-flutter build ios --simulator --debug | tail -3
+rm -rf build/ios/iphonesimulator/Runner.app
+for go in 1 2 3; do # Xcode sometimes does not answer in time ("No Xcode build settings have been found")
+  flutter build ios --simulator --debug 2>&1 | tail -3
+  [ -d build/ios/iphonesimulator/Runner.app ] && break; sleep 15
+done
 python3 iphone/test/wa_server.py & W=$!
 xcrun simctl terminate "$1" "$2"; xcrun simctl install "$1" build/ios/iphonesimulator/Runner.app
 K=$(printf 'a%.0s' $(seq 48))
