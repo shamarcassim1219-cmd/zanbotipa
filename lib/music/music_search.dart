@@ -151,6 +151,7 @@ class _MusicSearchState extends State<MusicSearch> {
                     child: TextField(
                       controller: _c,
                       focusNode: _f,
+                      autofocus: true, // the keyboard comes up together with the page
                       textInputAction: TextInputAction.search,
                       onChanged: _typed,
                       onSubmitted: (_) {
@@ -241,11 +242,13 @@ class SongList extends StatefulWidget {
   final String title;
   final Future<List<Song>> Function()? load; // null = the liked songs
   final Song? cover;
-  const SongList(this.title, this.load, {super.key, this.cover});
+  final _Pick? mix; // a mix has its own big head
+  const SongList(this.title, this.load, {super.key, this.cover, this.mix});
   const SongList.liked({super.key})
       : title = '',
         load = null,
-        cover = null;
+        cover = null,
+        mix = null;
   @override
   State<SongList> createState() => _SongListState();
 }
@@ -275,8 +278,9 @@ class _SongListState extends State<SongList> {
   Widget build(BuildContext context) => _Shell(
         (context) {
           final l = widget.load == null ? Music.I.liked : _l;
+          final mix = widget.mix;
           return CustomScrollView(slivers: [
-            SliverToBoxAdapter(
+            if (mix != null) SliverToBoxAdapter(child: _MixHead(mix, l)) else SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(8, 10, 16, 4),
                 child: Row(children: [
@@ -307,5 +311,6 @@ class _SongListState extends State<SongList> {
               ),
           ]);
         },
+        top: widget.mix == null,
       );
 }
