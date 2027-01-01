@@ -31,7 +31,9 @@ python3 iphone/test/wa_server.py & W=$!
 xcrun simctl terminate "$1" "$2"; xcrun simctl install "$1" build/ios/iphonesimulator/Runner.app
 K=$(printf 'a%.0s' $(seq 48))
 xcrun simctl launch "$1" "$2" -zane.notices.ready YES -zane.wa "{n=94711234567;key=$K;device=\"phone-1\";}"
-sleep 45; D=$(xcrun simctl get_app_container "$1" "$2" data)/Documents/zt.txt
+# a busy Mac needs more than a minute for the first picture of the app: wait until it has asked, then a little for the photos
+for i in $(seq 1 60); do grep -q "wapush/face" /tmp/wa_asked.txt 2>/dev/null && break; sleep 3; done
+sleep 25; D=$(xcrun simctl get_app_container "$1" "$2" data)/Documents/zt.txt
 { echo "== open"; cat "$D"; echo; echo "== asked"; cat /tmp/wa_asked.txt; } > /tmp/shot/wa.txt
 : > /tmp/wa_asked.txt; xcrun simctl launch "$1" com.apple.Preferences; sleep 25
 { echo "== in the background"; cat "$D"; echo; echo "== asked"; cat /tmp/wa_asked.txt; } >> /tmp/shot/wa.txt

@@ -584,6 +584,9 @@ class BotApi {
   Future<Map<String, dynamic>> dropStatus() => _call('/api/drop/status');
   Future<Map<String, dynamic>> dropClaim(String id) => _call('/api/drop/claim', body: {'gift': id});
   Future<Map<String, dynamic>> poll() => _call('/api/poll');
+  /// The newest message of Shamar for everybody: {note: {id, title, text, img, act, url, btn} | null}.
+  Future<Map<String, dynamic>> note() => _call('/api/note');
+  String noteUrl(String name) => '${Config.botServer}/api/notice/img?name=${Uri.encodeQueryComponent(name)}';
   Future<Map<String, dynamic>> v2ray() => _call('/api/v2ray');
   Future<Map<String, dynamic>> v2rayMake(String package, String sim, String name) => _call('/api/v2ray/make', body: {'package': package, 'sim': sim, 'name': name});
   Future<Map<String, dynamic>> pollVote(String id, String k, String text) => _call('/api/poll/vote', body: {'poll': id, 'k': k, 'text': text});
@@ -603,8 +606,13 @@ class BotApi {
   /// Texts in another language. [out] = written by the user (maybe Sinhala in English letters).
   Future<Map<String, dynamic>> chatTr(List<String> texts, {required String to, required String mine, bool out = false, Map<String, dynamic> fix = const {}}) =>
       api('/api/chat/tr', body: {'texts': texts, 'to': to, 'mine': mine, if (out) 'out': true, if (fix.isNotEmpty) 'fix': fix});
-  Future<Map<String, dynamic>> chatSend(String jid, String text, {String? reply}) =>
-      api('/api/chat/send', body: {'jid': jid, 'text': text, if (reply != null) 'reply': reply});
+  /// [card] false: a link goes out without its picture.
+  Future<Map<String, dynamic>> chatSend(String jid, String text, {String? reply, bool card = true}) =>
+      api('/api/chat/send', body: {'jid': jid, 'text': text, if (reply != null) 'reply': reply, if (!card) 'card': false});
+  /// A group invite link: {jid ('' = not in it), name, size, about, ask, pic}. With [join]: {jid, name}, or {wait: true} when an admin has to say yes.
+  Future<Map<String, dynamic>> invite(String link, {bool join = false}) => api('/api/chat/invite', body: {'link': link, if (join) 'join': true});
+  /// How a link will look: {t, d, pic}, or {none: true}.
+  Future<Map<String, dynamic>> linkCard(String link) => api('/api/chat/link', body: {'link': link});
   /// Puts [emoji] on a message; '' takes your reaction off again.
   Future<Map<String, dynamic>> chatReact(String jid, String id, String emoji) => api('/api/chat/react', body: {'jid': jid, 'id': id, 'emoji': emoji});
   Future<Map<String, dynamic>> chatEdit(String jid, String id, String text) => api('/api/chat/edit', body: {'jid': jid, 'id': id, 'text': text});
