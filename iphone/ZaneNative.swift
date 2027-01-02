@@ -214,6 +214,9 @@ final class ZaneNative: NSObject, FlutterPlugin {
       share(fileURL(uri), result)
     case "pickContact":
       pickContact(result)
+    case "screenOn": // while somebody sings from the screen
+      UIApplication.shared.isIdleTimerDisabled = args["on"] as? Bool ?? false
+      result(true)
     case "shareText":
       share(args["text"] as? String ?? "", result)
     case "play":
