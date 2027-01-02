@@ -1,0 +1,272 @@
+begin
+1s ERROR LateInitializationError: Field '_p@649483958' has not been initialized.
+#0      AccountApi._p (package:videosaver/core/account_api.dart)
+#1      AccountApi.token (package:videosaver/core/account_api.dart:57:23)
+#2      AccountApi.loggedIn (package:videosaver/core/account_api.dart:61:24)
+#3      Social.trend (package:videosaver/music/social.dart:67:23)
+#4      _Fresh._filled (package:videosaver/music/music_page.dart:500:26)
+#5      _Fresh._load (package:videosaver/music/music_page.dart:528:17)
+1s ERROR LateInitializationError: Field '_p@649483958' has not been initialized.
+#0      AccountApi._p (package:videosaver/core/account_api.dart)
+#1      AccountApi.token (package:videosaver/core/account_api.dart:57:23)
+#2      AccountApi.loggedIn (package:videosaver/core/account_api.dart:61:24)
+#3      _MusicPageHomeState.initState.<anonymous closure> (package:videosaver/music/music_page.dart:373:24)
+#4      SchedulerBinding._invokeFrameCallback (package:flutter/src/scheduler/binding.dart:1433:15)
+#5      SchedulerBinding.handleDrawFrame (package:flutter/src/scheduler/binding.dart:1360:11)
+5s == two songs that are in the phone already
+8s at 0 play true load false pos 1226 dur 60023 list 3 note null
+10s at 0 play true load false pos 3218 dur 60023 list 3 note null
+12s at 0 play true load false pos 5219 dur 60023 list 3 note null
+14s at 0 play true load false pos 7215 dur 60023 list 3 note null
+14s == seek to 30 s
+16s at 0 play true load false pos 31734 dur 60023 list 3 note null
+18s at 0 play true load false pos 33698 dur 60023 list 3 note null
+20s ERROR LateInitializationError: Field '_p@649483958' has not been initialized.
+#0      AccountApi._p (package:videosaver/core/account_api.dart)
+#1      AccountApi.token (package:videosaver/core/account_api.dart:57:23)
+#2      AccountApi.loggedIn (package:videosaver/core/account_api.dart:61:24)
+#3      Social.trend (package:videosaver/music/social.dart:67:23)
+#4      _Fresh._filled (package:videosaver/music/music_page.dart:500:26)
+#5      _Fresh._load (package:videosaver/music/music_page.dart:528:17)
+20s at 0 play true load false pos 35697 dur 60023 list 3 note null
+20s == pause
+22s at 0 play false load false pos 35859 dur 60023 list 3 note null
+24s at 0 play false load false pos 35859 dur 60023 list 3 note null
+24s == play
+26s at 0 play true load false pos 37885 dur 60023 list 3 note null
+28s at 0 play true load false pos 39885 dur 60023 list 3 note null
+28s == 8D
+30s at 0 play true load false pos 41838 dur 60023 list 3 note null
+33s at 0 play true load false pos 43832 dur 60023 list 3 note null
+33s == Nightcore: faster
+35s at 0 play true load false pos 46182 dur 60023 list 3 note null
+37s at 0 play true load false pos 48616 dur 60023 list 3 note null
+39s at 0 play true load false pos 51062 dur 60023 list 3 note null
+39s == mixed into the next one
+40s ERROR LateInitializationError: Field '_p@649483958' has not been initialized.
+#0      AccountApi._p (package:videosaver/core/account_api.dart)
+#1      AccountApi.token (package:videosaver/core/account_api.dart:57:23)
+#2      AccountApi.loggedIn (package:videosaver/core/account_api.dart:61:24)
+#3      Social.trend (package:videosaver/music/social.dart:67:23)
+#4      _Fresh._filled (package:videosaver/music/music_page.dart:500:26)
+#5      _Fresh._load (package:videosaver/music/music_page.dart:528:17)
+41s at 0 play true load false pos 52938 dur 60023 list 3 note null
+43s at 1 play true load false pos 866 dur 60023 list 3 note null
+45s at 1 play true load false pos 2835 dur 60023 list 3 note null
+47s at 1 play true load false pos 4839 dur 60023 list 3 note null
+49s at 1 play true load false pos 6834 dur 60023 list 3 note null
+51s at 1 play true load false pos 8839 dur 60023 list 3 note null
+51s == the end, then the next by itself
+53s at 1 play true load false pos 57782 dur 60023 list 3 note null
+55s at 1 play true load false pos 59781 dur 60023 list 3 note null
+57s at 2 play true load false pos 1758 dur 60023 list 3 note null
+59s at 2 play true load false pos 3758 dur 60023 list 3 note null
+60s ERROR LateInitializationError: Field '_p@649483958' has not been initialized.
+#0      AccountApi._p (package:videosaver/core/account_api.dart)
+#1      AccountApi.token (package:videosaver/core/account_api.dart:57:23)
+#2      AccountApi.loggedIn (package:videosaver/core/account_api.dart:61:24)
+#3      Social.trend (package:videosaver/music/social.dart:67:23)
+#4      _Fresh._filled (package:videosaver/music/music_page.dart:500:26)
+#5      _Fresh._load (package:videosaver/music/music_page.dart:528:17)
+61s at 2 play true load false pos 5765 dur 60023 list 3 note null
+61s kept 1480257
+61s == slow song: starts early, goes on past the middle by itself
+63s at 0 play true load false pos 1612 dur 30000 list 2 note null
+65s at 0 play true load false pos 3612 dur 30000 list 2 note null
+67s at 0 play true load false pos 5611 dur 30000 list 2 note null
+69s at 0 play true load false pos 7611 dur 30023 list 2 note null
+71s at 0 play true load false pos 9613 dur 30023 list 2 note null
+73s at 0 play true load false pos 11610 dur 30023 list 2 note null
+75s at 0 play true load false pos 13611 dur 30023 list 2 note null
+77s at 0 play true load false pos 15612 dur 30023 list 2 note null
+79s at 0 play true load false pos 17612 dur 30023 list 2 note null
+80s ERROR LateInitializationError: Field '_p@649483958' has not been initialized.
+#0      AccountApi._p (package:videosaver/core/account_api.dart)
+#1      AccountApi.token (package:videosaver/core/account_api.dart:57:23)
+#2      AccountApi.loggedIn (package:videosaver/core/account_api.dart:61:24)
+#3      Social.trend (package:videosaver/music/social.dart:67:23)
+#4      _Fresh._filled (package:videosaver/music/music_page.dart:500:26)
+#5      _Fresh._load (package:videosaver/music/music_page.dart:528:17)
+81s at 0 play true load false pos 19614 dur 30023 list 2 note null
+83s at 0 play true load false pos 21612 dur 30023 list 2 note null
+83s == slow song: seek to a place that is not here yet
+85s at 0 play true load false pos 1470 dur 30000 list 2 note null
+87s at 0 play true load false pos 3470 dur 30000 list 2 note null
+89s at 0 play true load true pos 0 dur 30000 list 2 note null
+91s at 0 play true load true pos 0 dur 30000 list 2 note null
+93s at 0 play true load true pos 0 dur 30000 list 2 note null
+95s at 0 play true load true pos 0 dur 30000 list 2 note null
+97s at 0 play true load true pos 0 dur 30000 list 2 note null
+99s at 0 play true load false pos 25506 dur 30023 list 2 note null
+100s ERROR LateInitializationError: Field '_p@649483958' has not been initialized.
+#0      AccountApi._p (package:videosaver/core/account_api.dart)
+#1      AccountApi.token (package:videosaver/core/account_api.dart:57:23)
+#2      AccountApi.loggedIn (package:videosaver/core/account_api.dart:61:24)
+#3      Social.trend (package:videosaver/music/social.dart:67:23)
+#4      _Fresh._filled (package:videosaver/music/music_page.dart:500:26)
+#5      _Fresh._load (package:videosaver/music/music_page.dart:528:17)
+101s at 0 play true load false pos 27504 dur 30023 list 2 note null
+103s at 0 play true load false pos 29704 dur 30023 list 2 note null
+103s == slow song: the rest never comes
+105s at 0 play true load false pos 1684 dur 30000 list 2 note null
+107s at 0 play true load false pos 3684 dur 30000 list 2 note null
+109s at 0 play true load false pos 5684 dur 30000 list 2 note null
+111s at 0 play true load false pos 7683 dur 30000 list 2 note null
+113s at 0 play true load false pos 9683 dur 30000 list 2 note null
+115s at 0 play true load false pos 11685 dur 30000 list 2 note null
+117s at 0 play true load false pos 13684 dur 30000 list 2 note null
+117s ZaneMusic find testslow003: Bad state: the rest does not come
+119s at 0 play true load true pos 0 dur 30000 list 2 note null
+120s ERROR LateInitializationError: Field '_p@649483958' has not been initialized.
+#0      AccountApi._p (package:videosaver/core/account_api.dart)
+#1      AccountApi.token (package:videosaver/core/account_api.dart:57:23)
+#2      AccountApi.loggedIn (package:videosaver/core/account_api.dart:61:24)
+#3      Social.trend (package:videosaver/music/social.dart:67:23)
+#4      _Fresh._filled (package:videosaver/music/music_page.dart:500:26)
+#5      _Fresh._load (package:videosaver/music/music_page.dart:528:17)
+121s at 0 play true load true pos 0 dur 30000 list 2 note null
+123s at 0 play true load true pos 0 dur 30000 list 2 note null
+125s at 0 play true load true pos 0 dur 30000 list 2 note null
+127s at 0 play true load true pos 0 dur 30000 list 2 note null
+127s == no line at first: starts by itself
+127s ZaneMusic find testnet0001: SocketException: no line
+129s at 0 play false load false pos 0 dur 0 list 2 note null
+129s ZaneMusic find testnet0001: SocketException: no line
+131s at 1 play true load false pos 1085 dur 60023 list 2 note null
+133s at 1 play true load false pos 3084 dur 60023 list 2 note null
+134s ZaneMusic find testslow003: Bad state: the rest does not come
+135s at 1 play true load false pos 5082 dur 60023 list 2 note null
+137s at 1 play true load false pos 7084 dur 60023 list 2 note null
+139s at 1 play true load false pos 9087 dur 60023 list 2 note null
+140s ERROR LateInitializationError: Field '_p@649483958' has not been initialized.
+#0      AccountApi._p (package:videosaver/core/account_api.dart)
+#1      AccountApi.token (package:videosaver/core/account_api.dart:57:23)
+#2      AccountApi.loggedIn (package:videosaver/core/account_api.dart:61:24)
+#3      Social.trend (package:videosaver/music/social.dart:67:23)
+#4      _Fresh._filled (package:videosaver/music/music_page.dart:500:26)
+#5      _Fresh._load (package:videosaver/music/music_page.dart:528:17)
+141s at 1 play true load false pos 11088 dur 60023 list 2 note null
+141s == the line breaks in the middle: goes on past 15 s without a stop
+143s at 0 play true load false pos 1679 dur 30000 list 2 note null
+144s ZaneMusic find testslow004: SocketException: cut off
+145s at 0 play true load false pos 3679 dur 30000 list 2 note null
+147s at 0 play true load false pos 5680 dur 30000 list 2 note null
+149s at 0 play true load false pos 7679 dur 30023 list 2 note null
+151s at 0 play true load false pos 9680 dur 30023 list 2 note null
+153s at 0 play true load false pos 11679 dur 30023 list 2 note null
+155s at 0 play true load false pos 13679 dur 30023 list 2 note null
+157s at 0 play true load false pos 15682 dur 30023 list 2 note null
+159s at 0 play true load false pos 17678 dur 30023 list 2 note null
+160s ERROR LateInitializationError: Field '_p@649483958' has not been initialized.
+#0      AccountApi._p (package:videosaver/core/account_api.dart)
+#1      AccountApi.token (package:videosaver/core/account_api.dart:57:23)
+#2      AccountApi.loggedIn (package:videosaver/core/account_api.dart:61:24)
+#3      Social.trend (package:videosaver/music/social.dart:67:23)
+#4      _Fresh._filled (package:videosaver/music/music_page.dart:500:26)
+#5      _Fresh._load (package:videosaver/music/music_page.dart:528:17)
+161s at 0 play true load false pos 19680 dur 30023 list 2 note null
+163s at 0 play true load false pos 21680 dur 30023 list 2 note null
+163s == a VPN server that is refused
+163s ZaneMusic find testvpn0001: refused: Sign in to confirm you are not a bot
+165s at 1 play true load false pos 1306 dur 60023 list 2 note null
+167s at 1 play true load false pos 3304 dur 60023 list 2 note null
+169s at 1 play true load false pos 5304 dur 60023 list 2 note null
+169s == the net
+170s search 20 Hitha Nambara Thaleta
+170s == dQw4w9WgXcQ
+171s ZaneMusic find BeyEGebJ1l4 try 1: refused: Sign in to confirm that you're not a bot
+171s ZaneMusic find BeyEGebJ1l4 try 2: refused: Sign in to confirm that you're not a bot
+172s at 0 play true load false pos 742 dur 213089 list 16 note null
+172s ZaneMusic find BeyEGebJ1l4: refused: Sign in to confirm that you're not a bot
+174s at 0 play true load false pos 2738 dur 213089 list 16 note null
+176s at 0 play true load false pos 4737 dur 213089 list 16 note null
+178s at 0 play true load false pos 6737 dur 213089 list 16 note null
+180s at 0 play true load false pos 8738 dur 213089 list 16 note null
+180s ERROR LateInitializationError: Field '_p@649483958' has not been initialized.
+#0      AccountApi._p (package:videosaver/core/account_api.dart)
+#1      AccountApi.token (package:videosaver/core/account_api.dart:57:23)
+#2      AccountApi.loggedIn (package:videosaver/core/account_api.dart:61:24)
+#3      Social.trend (package:videosaver/music/social.dart:67:23)
+#4      _Fresh._filled (package:videosaver/music/music_page.dart:500:26)
+#5      _Fresh._load (package:videosaver/music/music_page.dart:528:17)
+182s at 0 play true load false pos 10738 dur 213089 list 16 note null
+184s at 0 play true load false pos 12737 dur 213089 list 16 note null
+186s at 0 play true load false pos 14738 dur 213089 list 16 note null
+186s == jNQXAC9IVRw
+186s ZaneMusic find jNQXAC9IVRw try 1: refused: Sign in to confirm that you're not a bot
+186s ZaneMusic find jNQXAC9IVRw try 2: refused: Sign in to confirm that you're not a bot
+186s ZaneMusic find jNQXAC9IVRw: refused: Sign in to confirm that you're not a bot
+187s ZaneMusic find 4jm5Ajma0OQ try 1: refused: Sign in to confirm that you're not a bot
+187s ZaneMusic find 4jm5Ajma0OQ try 2: refused: Sign in to confirm that you're not a bot
+188s ZaneMusic find 4jm5Ajma0OQ: refused: Sign in to confirm that you're not a bot
+188s at 1 play false load false pos 0 dur 185000 list 16 note null
+189s ZaneMusic find N-7wMQwpjWE try 1: refused: Sign in to confirm that you're not a bot
+189s ZaneMusic find N-7wMQwpjWE try 2: refused: Sign in to confirm that you're not a bot
+189s ZaneMusic find N-7wMQwpjWE: refused: Sign in to confirm that you're not a bot
+190s ZaneMusic find J0FuEKL_2DM try 1: refused: Sign in to confirm that you're not a bot
+190s ZaneMusic find J0FuEKL_2DM try 2: refused: Sign in to confirm that you're not a bot
+190s at 2 play true load true pos 0 dur 219000 list 16 note null
+190s ZaneMusic find J0FuEKL_2DM: refused: Sign in to confirm that you're not a bot
+191s ZaneMusic find Zj2tse0TI-0 try 1: refused: Sign in to confirm that you're not a bot
+191s ZaneMusic find Zj2tse0TI-0 try 2: refused: Sign in to confirm that you're not a bot
+191s ZaneMusic find Zj2tse0TI-0: refused: Sign in to confirm that you're not a bot
+192s ZaneMusic find mGqbexo4kvk try 1: refused: Sign in to confirm that you're not a bot
+192s at 4 play true load true pos 0 dur 193000 list 16 note null
+192s ZaneMusic find mGqbexo4kvk try 2: refused: Sign in to confirm that you're not a bot
+192s ZaneMusic find mGqbexo4kvk: refused: Sign in to confirm that you're not a bot
+193s ZaneMusic find dhzKJZyHhWE try 1: refused: Sign in to confirm that you're not a bot
+193s ZaneMusic find dhzKJZyHhWE try 2: refused: Sign in to confirm that you're not a bot
+193s ZaneMusic find dhzKJZyHhWE: refused: Sign in to confirm that you're not a bot
+194s at 5 play false load false pos 0 dur 309000 list 16 note null
+196s at 5 play false load false pos 0 dur 309000 list 16 note null
+198s at 5 play false load false pos 0 dur 309000 list 16 note null
+200s at 5 play false load false pos 0 dur 309000 list 16 note null
+200s ERROR LateInitializationError: Field '_p@649483958' has not been initialized.
+#0      AccountApi._p (package:videosaver/core/account_api.dart)
+#1      AccountApi.token (package:videosaver/core/account_api.dart:57:23)
+#2      AccountApi.loggedIn (package:videosaver/core/account_api.dart:61:24)
+#3      Social.trend (package:videosaver/music/social.dart:67:23)
+#4      _Fresh._filled (package:videosaver/music/music_page.dart:500:26)
+#5      _Fresh._load (package:videosaver/music/music_page.dart:528:17)
+202s at 5 play false load false pos 0 dur 309000 list 16 note null
+202s == kJQP7kiw5Fk
+202s ZaneMusic find kJQP7kiw5Fk try 1: refused: Sign in to confirm that you're not a bot
+203s ZaneMusic find kJQP7kiw5Fk try 2: refused: Sign in to confirm that you're not a bot
+203s ZaneMusic find kJQP7kiw5Fk: refused: Sign in to confirm that you're not a bot
+204s at 0 play false load false pos 0 dur 0 list 1 note null
+204s ZaneMusic find DiItGE3eAyQ try 1: refused: Sign in to confirm that you're not a bot
+204s ZaneMusic find DiItGE3eAyQ try 2: refused: Sign in to confirm that you're not a bot
+204s ZaneMusic find DiItGE3eAyQ: refused: Sign in to confirm that you're not a bot
+206s at 0 play false load false pos 0 dur 0 list 16 note null
+206s ZaneMusic find DiItGE3eAyQ try 1: refused: Sign in to confirm that you're not a bot
+206s ZaneMusic find DiItGE3eAyQ try 2: refused: Sign in to confirm that you're not a bot
+207s ZaneMusic find DiItGE3eAyQ: refused: Sign in to confirm that you're not a bot
+207s ZaneMusic find TyHvyGVs42U try 1: refused: Sign in to confirm that you're not a bot
+208s ZaneMusic find TyHvyGVs42U try 2: refused: Sign in to confirm that you're not a bot
+208s ZaneMusic find TyHvyGVs42U: refused: Sign in to confirm that you're not a bot
+208s at 2 play false load false pos 0 dur 211000 list 16 note null
+209s ZaneMusic find sXmNEYj9e8Q try 1: refused: Sign in to confirm that you're not a bot
+209s ZaneMusic find sXmNEYj9e8Q try 2: refused: Sign in to confirm that you're not a bot
+209s ZaneMusic find sXmNEYj9e8Q: refused: Sign in to confirm that you're not a bot
+210s ZaneMusic find -pWixgFQAYk try 1: refused: Sign in to confirm that you're not a bot
+210s ZaneMusic find -pWixgFQAYk try 2: refused: Sign in to confirm that you're not a bot
+210s at 3 play true load true pos 0 dur 200000 list 16 note null
+210s ZaneMusic find -pWixgFQAYk: refused: Sign in to confirm that you're not a bot
+210s ZaneMusic find 6BTjG-dhf5s try 1: refused: Sign in to confirm that you're not a bot
+210s ZaneMusic find 6BTjG-dhf5s try 2: refused: Sign in to confirm that you're not a bot
+211s ZaneMusic find 6BTjG-dhf5s: refused: Sign in to confirm that you're not a bot
+211s ZaneMusic find b8JIJ855UNs try 1: refused: Sign in to confirm that you're not a bot
+211s ZaneMusic find b8JIJ855UNs try 2: refused: Sign in to confirm that you're not a bot
+212s ZaneMusic find b8JIJ855UNs: refused: Sign in to confirm that you're not a bot
+212s at 5 play false load false pos 0 dur 182000 list 16 note null
+214s at 5 play false load false pos 0 dur 182000 list 16 note null
+216s at 5 play false load false pos 0 dur 182000 list 16 note null
+218s at 5 play false load false pos 0 dur 182000 list 16 note null
+218s done
+220s ERROR LateInitializationError: Field '_p@649483958' has not been initialized.
+#0      AccountApi._p (package:videosaver/core/account_api.dart)
+#1      AccountApi.token (package:videosaver/core/account_api.dart:57:23)
+#2      AccountApi.loggedIn (package:videosaver/core/account_api.dart:61:24)
+#3      Social.trend (package:videosaver/music/social.dart:67:23)
+#4      _Fresh._filled (package:videosaver/music/music_page.dart:500:26)
+#5      _Fresh._load (package:videosaver/music/music_page.dart:528:17)
